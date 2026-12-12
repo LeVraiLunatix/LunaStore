@@ -23,6 +23,7 @@ final class Store {
     var draining = false
     var retry = false
     let vpn = LocalDevVPNManager()
+    let signer = DeviceSigner()
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LunaStore", category: "Store")
     var busy: Bool { active != nil || draining }
     var listings: [Listing] { sources.flatMap { $0.feed?.apps ?? [] } }

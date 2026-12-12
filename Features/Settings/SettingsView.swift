@@ -15,6 +15,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Signing") {
+                    NavigationLink { PhoneSetup() } label: { Label("Sign on iPhone", systemImage: "iphone") }
                     NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
                     NavigationLink {
                         List {
@@ -38,7 +39,9 @@ struct SettingsView: View {
                         Task { await store.notifications(value) }
                     }))
                 } footer: {
-                    Text("iOS chooses when to run. Keep your computer awake and connected to this iPhone.")
+                    if store.signer.enabled {
+                        Text("iOS decides when to run. A valid Apple session, Wi-Fi and LocalDevVPN are required.")
+                    } else { Text("iOS chooses when to run. Keep your computer awake and connected to this iPhone.") }
                 }
                 Section {
                     Picker("Appearance", selection: $appearance) {
@@ -201,7 +204,7 @@ struct VPNControls: View {
     var body: some View {
         let vpn = store.vpn
         Section("LocalDevVPN") {
-            Text("Optional for diagnostics. The computer handles pairing and installation. This test checks a TCP port only.")
+            Text("Required for signing on iPhone. The TCP test alone does not confirm pairing.")
             if vpn.available {
                 Button("Request VPN connection") { Task { await vpn.connect() } }
             } else {

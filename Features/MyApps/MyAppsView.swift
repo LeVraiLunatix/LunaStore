@@ -7,11 +7,21 @@ struct MyAppsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if store.signer.enabled {
+                    Section {
+                        NavigationLink { PhoneSetup() } label: { Label("Sign on iPhone", systemImage: "iphone") }
+                        if let seed = Bundle.main.url(forResource: "LunaSeed", withExtension: "ipa") {
+                            Button("Renew LunaStore", systemImage: "arrow.triangle.2.circlepath") {
+                                Task { await store.prepare(input: seed) }
+                            }.disabled(store.busy)
+                        }
+                    } footer: { Text("Keep Wi-Fi and LocalDevVPN connected. No computer needed.") }
+                }
                 if store.apps.isEmpty {
                     ContentUnavailableView {
                         Label("No managed apps", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Only installations confirmed by your computer appear here.")
+                        Text("Only confirmed installations appear here.")
                     } actions: {
                         Button("Import IPA") { importing = true }.disabled(store.busy)
                     }
@@ -165,7 +175,11 @@ struct ReviewView: View {
                     }
                 }
                 Section {
-                    Text("Your computer will sign this build for development. Missing capabilities may affect the app. Installing over a matching ID can replace an existing app.")
+                    if approval.local != nil {
+                        Text("This iPhone will request profiles from Apple and sign locally with basic development rights. Original entitlements are not copied. Installing over a matching ID may replace an app.")
+                    } else {
+                        Text("Your computer will sign this build for development. Missing capabilities may affect the app. Installing over a matching ID can replace an existing app.")
+                    }
                     Button("Sign and install") { Task { await store.respond(true) } }
                         .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
                 }

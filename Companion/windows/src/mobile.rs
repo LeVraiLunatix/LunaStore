@@ -90,12 +90,7 @@ fn send(v: Value) {
     }
 }
 fn receive() -> Option<Value> {
-    ANSWERS
-        .get()?
-        .lock()
-        .ok()?
-        .recv_timeout(Duration::from_secs(180))
-        .ok()
+    ANSWERS.get()?.lock().ok()?.recv().ok()
 }
 fn start() -> Mutex<Ports> {
     let (tx, requests) = mpsc::channel::<Value>();

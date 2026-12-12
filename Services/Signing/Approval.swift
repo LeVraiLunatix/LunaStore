@@ -2,8 +2,14 @@ import Foundation
 
 struct Approval: Identifiable {
     let candidate: Candidate
-    let bridge: Bridge
+    let bridge: Bridge?
     let job: Job
+    var local: LocalPlan? = nil
+
+    func discard() async {
+        local?.clear()
+        await bridge?.discard(job)
+    }
     var id: String { job.id }
 
     func pending(previous: Managed?) -> Pending {

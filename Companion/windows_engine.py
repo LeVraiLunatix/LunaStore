@@ -31,6 +31,8 @@ IPA = BASE / ("LunaStore.ipa" if hasattr(sys, "_MEIPASS") else "../build/LunaSto
 SELF = "app.lunastore.lunastore"
 
 ERRORS = {
+    "container": "Ouvre d’abord LunaStore sur l’iPhone avec le mode développeur activé, puis vérifie l’équipe.",
+    "remote": "Jumelage USB indisponible. Déverrouille l’iPhone et vérifie la confiance et le mode développeur.",
     "driver": "Ouvre Appareils Apple sous Windows, vérifie le pilote USB puis réessaie.",
     "usb": "Branche et déverrouille l’iPhone avec un câble USB de données.",
     "trust": "Déverrouille l’iPhone, ouvre Appareils Apple et accepte « Faire confiance ».",
@@ -211,6 +213,9 @@ class WindowsEngine(Engine):
 
     def install(self, app, plan, root, stage):
         self.rewrite(app, plan)
+        if plan[0]["original"] == SELF:
+            import shutil
+            shutil.copyfile(self.ipa, app / "LunaSeed.ipa")
         return self.worker.call("install", device=self.device, team=self.team, path=str(app.resolve()),
                                 targets=[x["target"] for x in plan], stage=stage)
 

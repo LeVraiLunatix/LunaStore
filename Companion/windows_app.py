@@ -55,8 +55,10 @@ class Desktop:
         self.team = self.combo(line, 27)
         self.login = self.button(line, "Connexion", self.connect)
         self.install = self.button(p, "Installer ou renouveler LunaStore", self.bootstrap, True)
-        p = self.panel(body, "3     Jumelle LunaStore sur l’iPhone")
-        self.label(p, "Sur le même réseau privé, choisis l’adresse du PC.\nGarde l’iPhone en USB pour signer et installer.")
+        p = self.panel(body, "3     Active la signature sur l’iPhone")
+        self.label(p, "Ouvre LunaStore, puis transfère le jumelage USB.\nEnsuite, utilise le Wi-Fi et LocalDevVPN sur l’iPhone.")
+        self.prepare = self.button(p, "Préparer l’iPhone", self.prepare_phone, True)
+        self.label(p, "Facultatif · mode ordinateur avec QR et câble USB")
         line = self.row(p)
         self.host = self.combo(line, 19)
         self.host.bind("<<ComboboxSelected>>", lambda _: self.buttons())
@@ -104,6 +106,7 @@ class Desktop:
             box.config(state="readonly" if editable else "disabled")
         for button, enabled in ((self.refresh, editable), (self.login, editable and self.devices),
                                 (self.install, not self.busy and self.teams and self.devices),
+                                (self.prepare, editable and self.teams and self.devices),
                                 (self.start, not self.busy and self.teams and self.devices and self.host.current() >= 0),
                                 (self.stop, self.server and not self.busy)):
             button.config(state="normal" if enabled else "disabled")
@@ -234,6 +237,16 @@ class Desktop:
             self.message.set("Installation vérifiée sur l’iPhone. Profil valable jusqu’au " + date + ".")
             messagebox.showinfo("LunaStore installé", "Ouvre LunaStore. Si iOS le demande, active le mode développeur et approuve le profil dans Réglages.")
         self.run("Préparation de l’IPA intégrée…", lambda: engine.bootstrap(stage), installed)
+
+    def prepare_phone(self):
+        engine = self.engine()
+        if not messagebox.askokcancel("Jumelage privé", f"Transférer une clé de jumelage dans LunaStore sur l’iPhone …{engine.device[-6:]} ? "
+                "Elle permettra à LunaStore d’accéder aux services de développement depuis l’iPhone. Aucun QR code requis."):
+            return
+        def finish(_):
+            self.message.set("Transfert effectué. Sur l’iPhone, ouvre Signer sur l’iPhone puis Utiliser le jumelage USB.")
+        self.run("Jumelage sécurisé par USB…", lambda: self.worker.call("prepare-phone", device=engine.device,
+                 team=engine.team, consent=True), finish)
 
     def pair(self):
         if self.server:

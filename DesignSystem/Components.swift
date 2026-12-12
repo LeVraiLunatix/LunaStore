@@ -70,7 +70,7 @@ struct InstallButton: View {
             Button(title) { Task { await store.prepare(item) } }
                 .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
                 .font(.subheadline.bold()).disabled(store.busy)
-                .accessibilityHint("Review the IPA with your paired computer before installation.")
+                .accessibilityHint("Review the IPA before installation.")
         }
     }
 }

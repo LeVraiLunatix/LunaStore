@@ -48,7 +48,7 @@ extension Store {
         let updating = apps.contains { $0.bundle == listing?.bundle }
         let event = start(updating ? "update" : "install", listing?.name ?? "IPA")
         do {
-            let bridge = try Bridge(pair: Keychain.load())
+            let bridge = try signingRoute()
             let candidate: Candidate
             if let listing {
                 move("download")
@@ -66,9 +66,26 @@ extension Store {
         } catch { finish("failed", failure: error) }
     }
 
-    private func request(_ candidate: Candidate, _ bridge: Bridge) async throws -> Approval {
+    private func signingRoute() throws -> Bridge? {
+        if signer.enabled {
+            try check(signer.ready && !signer.working, String(localized: "Set up iPhone signing in Settings first."))
+            return nil
+        }
+        return try Bridge(pair: Keychain.load())
+    }
+
+    private func request(_ candidate: Candidate, _ bridge: Bridge?) async throws -> Approval {
         try check(!events.contains { $0.review?.bundle == candidate.audit.bundle },
                   String(localized: "Resolve the pending operation in Activity first."))
+        guard let bridge else {
+            let plan = try await ArchiveVault.shared.plan(candidate, team: signer.team, device: signer.device)
+            if let previous = apps.first(where: { $0.bundle == candidate.audit.bundle })?.record,
+               previous.receipt.team != plan.job.team || previous.receipt.profiles.first?.id != plan.job.parts.first?.target {
+                plan.clear()
+                throw StoreError.invalid(String(localized: "Signing identity changed"))
+            }
+            return Approval(candidate: candidate, bridge: nil, job: plan.job, local: plan)
+        }
         move("upload")
         let job: Job = try await bridge.call("review", verb: "POST", candidate: candidate, progress: sink())
         do {
@@ -95,7 +112,7 @@ extension Store {
         self.review = nil
         if !accept {
             move("cancelled")
-            await review.bridge.discard(review.job)
+            await review.discard()
             try? FileManager.default.removeItem(at: review.candidate.file)
             finish("cancelled")
             return
@@ -107,10 +124,19 @@ extension Store {
     private func commit(_ approval: Approval) async throws {
         let previous = apps.first { $0.bundle == approval.candidate.audit.bundle }?.record
         let pending = approval.pending(previous: previous)
+        if let plan = approval.local {
+            defer { plan.clear() }
+            move("provision")
+            let receipt = try await signer.install(plan) { [weak self] stage in self?.move(stage) }
+            try await record(pending, receipt)
+            finish("done")
+            return
+        }
+        guard let bridge = approval.bridge else { throw StoreError.invalid("Route") }
         active?.pending = try JSONEncoder().encode(pending)
         try context.save()
         move("queued")
-        try await follow(pending, bridge: approval.bridge, submit: true)
+        try await follow(pending, bridge: bridge, submit: true)
     }
 
     private func follow(_ pending: Pending, bridge: Bridge, submit: Bool) async throws {
@@ -192,13 +218,13 @@ extension Store {
             guard let app = apps.first(where: { $0.bundle == id }), let record = app.record else { continue }
             _ = start(reinstall ? "reinstall" : "refresh", record.name)
             do {
-                let bridge = try Bridge(pair: Keychain.load())
+                let bridge = try signingRoute()
                 move("audit")
                 let candidate = try await ArchiveVault.shared.stage(app.file, listing: nil,
                                                                     expected: record.digest, cached: true)
                 let approval = try await request(candidate, bridge)
                 guard approval.job.binding == record.binding else {
-                    await bridge.discard(approval.job)
+                    await approval.discard()
                     throw StoreError.invalid(String(localized: "Signing configuration changed. Review the IPA again."))
                 }
                 try await commit(approval)

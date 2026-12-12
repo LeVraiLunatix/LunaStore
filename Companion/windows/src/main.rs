@@ -354,6 +354,51 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     Ok(json!({"team":team.team_id,"profiles":receipt}))
 }
 
+#[cfg(not(feature = "mobile"))]
+async fn provision_phone(team: &str, id: &str) -> Result<Value> {
+    use idevice::{
+        afc::opcode::AfcFopenMode,
+        house_arrest::HouseArrestClient,
+        remote_pairing::{RemotePairingLockdownService, RpPairingFile},
+    };
+    let (provider, _) = connected(id).await?;
+    let bundle = format!("ls.{}.app.lunastore.lunastore", team.to_ascii_lowercase());
+    // This operation is available to the local UI only. Never return the key to the Python process.
+    let house = HouseArrestClient::connect(&provider)
+        .await
+        .map_err(|_| "container")?;
+    let mut container = house
+        .vend_container(bundle)
+        .await
+        .map_err(|_| "container")?;
+    let hostname = format!("LunaStore-{}", &digest(id.as_bytes())[..12]);
+    let service = RemotePairingLockdownService::connect(&provider)
+        .await
+        .map_err(|_| "remote")?;
+    let mut client = service.into_client(&hostname).map_err(|_| "remote")?;
+    let mut keys = RpPairingFile::generate(&hostname);
+    // Apple's trusted USB lockdown transport uses the local pairing PIN.
+    client
+        .connect(&mut keys, async || "000000".to_owned())
+        .await
+        .map_err(|_| "remote")?;
+    let data = Zeroizing::new(keys.to_bytes());
+    let path = "tmp/LunaPair.plist";
+    let pending = "tmp/LunaPair.pending";
+    let mut f = container
+        .open(pending, AfcFopenMode::WrOnly)
+        .await
+        .map_err(|_| "container")?;
+    f.write_entire(&data).await.map_err(|_| "container")?;
+    f.close().await.map_err(|_| "container")?;
+    let _ = container.remove(path).await;
+    container
+        .rename(pending, path)
+        .await
+        .map_err(|_| "container")?;
+    Ok(json!(true))
+}
+
 async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
     match field(&req, "op")? {
         "logout" => {
@@ -387,7 +432,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             *state = Some(account);
             Ok(result)
         }
-        "status" | "install" => {
+        "status" | "install" | "prepare-phone" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -398,6 +443,10 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
                 .ok_or("teams")?;
             if req["op"] == "install" {
                 return install(login, &team, &req).await;
+            }
+            #[cfg(not(feature = "mobile"))]
+            if req["op"] == "prepare-phone" && req["consent"] == true {
+                return provision_phone(&team.team_id, field(&req, "device")?).await;
             }
             #[cfg(not(feature = "mobile"))]
             connected(field(&req, "device")?).await?;
@@ -433,6 +482,7 @@ async fn main() {
         let limit = match request["op"].as_str() {
             Some("install") => 780,
             Some("login") => 300,
+            Some("prepare-phone") => 90,
             Some("status") => 50,
             _ => 12,
         };
