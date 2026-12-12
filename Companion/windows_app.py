@@ -12,12 +12,38 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 import qrcode
 
-from windows_engine import (IPA, SELF, BASE, Worker, WindowsEngine, Rejected, addresses, bridge,
+from windows_engine import (IPA, SELF, BASE, Worker, WindowsEngine, Rejected, CertificateError, addresses, bridge,
                             identity, read_bundle, require)
 
 BG, PANEL, TEXT, MUTED, ACCENT = "#111019", "#201e2b", "#faf9ff", "#c5bfd7", "#ad98ff"
 STAGES = dict(provision="Création des profils auprès d’Apple…", sign="Signature sur ce PC…",
               install="Installation et vérification sur l’iPhone…")
+
+
+def certificate_report(info):
+    rows = info["entries"]
+    usable = any(row.get("active") and row.get("matching") for row in rows)
+    if usable:
+        message = "LunaStore a trouvé une clé compatible sur ce PC. Réessaie l’installation avec cette équipe."
+    elif any(row.get("unreadable") for row in rows):
+        message = "Certaines données sont illisibles. Reconnecte-toi puis vérifie à nouveau."
+    elif rows:
+        message = "Aucun certificat utilisable avec la clé de ce PC. Un certificat créé dans Sideloadly peut dépendre de sa propre clé."
+    else:
+        message = "Apple ne renvoie aucun certificat de développement iOS pour cette équipe."
+    lines = []
+    for row in rows:
+        if row.get("unreadable"):
+            lines.append("• Certificat illisible")
+            continue
+        expiry = datetime.fromtimestamp(row["expiry"]).strftime("%d/%m/%Y")
+        status = "hors validité" if not row["active"] else "clé compatible" if row["matching"] else "autre clé"
+        lines.append(f"• {row['machine'] or 'Nom non fourni'}  ·  {expiry}  ·  {status}")
+    advice = ("Le nombre de certificats seul ne confirme pas une limite. Si Apple renvoie 7460, "
+              "choisis une autre équipe autorisée ou un autre compte Apple personnel pour conserver les apps Sideloadly. "
+              "Garde la même équipe sur l’iPhone. Aucun certificat n’est révoqué ici.")
+    local = "Clé LunaStore présente" if info["local"] else "Aucune clé LunaStore enregistrée sur ce PC pour ce compte"
+    return "\n\n".join(filter(None, [message, local, "\n".join(lines), advice]))
 
 
 def qr_matrix(code):
@@ -38,7 +64,7 @@ class Desktop:
         icon = BASE / ("Luna.png" if hasattr(sys, "_MEIPASS") else "../Resources/Assets.xcassets/AppIcon.appiconset/Luna.png")
         self.icon = tk.PhotoImage(file=str(icon)).subsample(32)
         root.iconphoto(True, self.icon)
-        root.title("LunaStore  •  Compagnon Windows")
+        root.title("LunaStore  •  Compagnon Windows 1.0.1")
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
         body = tk.Frame(root, bg=BG, padx=27, pady=20)
@@ -52,8 +78,9 @@ class Desktop:
         self.refresh = self.button(line, "Détecter", self.detect)
         p = self.panel(body, "2     Choisis ton équipe Apple")
         line = self.row(p)
-        self.team = self.combo(line, 27)
+        self.team = self.combo(line, 15)
         self.login = self.button(line, "Connexion", self.connect)
+        self.certificates = self.button(line, "Certificats", self.inspect_certificates)
         self.install = self.button(p, "Installer ou renouveler LunaStore", self.bootstrap, True)
         p = self.panel(body, "3     Active la signature sur l’iPhone")
         self.label(p, "Ouvre LunaStore, puis transfère le jumelage USB.\nEnsuite, utilise le Wi-Fi et LocalDevVPN sur l’iPhone.")
@@ -65,8 +92,8 @@ class Desktop:
         self.start = self.button(line, "Afficher le QR code", self.pair)
         self.stop = self.button(p, "Arrêter le partage", self.disconnect)
         self.message = tk.StringVar(value="Recherche des appareils USB…")
-        tk.Label(body, textvariable=self.message, justify="left", anchor="w", width=51, height=3,
-                 wraplength=420, font=("Segoe UI", 10), bg=BG, fg=ACCENT).pack(fill="x", pady=(8, 0))
+        tk.Label(body, textvariable=self.message, justify="left", anchor="w", width=51,
+                 wraplength=370, font=("Segoe UI", 10), bg=BG, fg=ACCENT).pack(fill="x", pady=(8, 0))
         self.buttons()
         self.tick()
 
@@ -105,6 +132,7 @@ class Desktop:
         for box in (self.phone, self.host, self.team):
             box.config(state="readonly" if editable else "disabled")
         for button, enabled in ((self.refresh, editable), (self.login, editable and self.devices),
+                                (self.certificates, not self.busy and self.teams),
                                 (self.install, not self.busy and self.teams and self.devices),
                                 (self.prepare, editable and self.teams and self.devices),
                                 (self.start, not self.busy and self.teams and self.devices and self.host.current() >= 0),
@@ -122,10 +150,12 @@ class Desktop:
         self.message.set(msg)
         self.buttons()
 
-        def complete(result=None, error=None):
+        def complete(result=None, error=None, certificate=False):
             self.busy = False
             if error:
                 self.message.set(error)
+                if certificate:
+                    messagebox.showerror("Certificat de développement", error, parent=self.root)
             else:
                 done(result)
             self.buttons()
@@ -135,8 +165,9 @@ class Desktop:
                 result = work()
                 self.events.put(lambda: complete(result))
             except Exception as exc:
+                certificate = isinstance(exc, CertificateError)
                 error = str(exc) if isinstance(exc, Rejected) else "Échec de l’opération (" + type(exc).__name__ + "). Vérifie la connexion et relance le compagnon."
-                self.events.put(lambda: complete(error=error))
+                self.events.put(lambda: complete(error=error, certificate=certificate))
         threading.Thread(target=job, daemon=True).start()
 
     def detect(self):
@@ -217,6 +248,14 @@ class Desktop:
             self.team.current(0)
             self.message.set("Vérifie l’équipe sélectionnée avant l’installation.")
         self.run("Vérification du jumelage USB…", lambda: self.worker.call("probe", device=device), sign_in)
+
+    def inspect_certificates(self):
+        team = self.teams[self.team.current()]["team"]
+        def show(info):
+            self.message.set("Diagnostic terminé. Aucun certificat créé ou révoqué.")
+            messagebox.showinfo("Certificats · " + team, certificate_report(info), parent=self.root)
+        self.run("Lecture des certificats de l’équipe auprès d’Apple…",
+                 lambda: self.worker.call("certificates", team=team), show)
 
     def engine(self):
         return WindowsEngine(self.teams[self.team.current()]["team"], self.devices[self.phone.current()], self.worker)

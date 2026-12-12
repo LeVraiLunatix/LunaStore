@@ -29,6 +29,8 @@ jobs:
             ~/.cargo/registry
             Companion/windows/target
           key: ios-native-${{ runner.arch }}-${{ hashFiles('Companion/windows/Cargo.lock') }}-v1
+          restore-keys: |
+            ios-native-${{ runner.arch }}-
       - name: Build ARM64
         run: bash Tools/build-ipa.sh
       - uses: actions/upload-artifact@v6

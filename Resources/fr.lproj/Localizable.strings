@@ -192,3 +192,8 @@
 "Independent Apple sign-in via isideload. The password is not saved. After restarting LunaStore, sign in again." = "Connexion Apple indépendante via isideload. Le mot de passe n’est pas enregistré. Reconnectez-vous après le redémarrage de LunaStore.";
 "Allow technical Anisette data to be sent to ani.iloader.app" = "Autoriser l’envoi des données techniques Anisette à ani.iloader.app";
 "Sign in on iPhone" = "Se connecter sur l’iPhone";
+"Apple 7460. This team has reached its development certificate limit. No certificate was revoked." = "Apple 7460. Limite de certificats de développement atteinte pour cette équipe. Aucun certificat révoqué.";
+"Could not read the team's certificates. Check your connection and sign in again." = "Lecture des certificats de l’équipe impossible. Vérifiez le réseau et reconnectez-vous.";
+"Unable to access the signing key in Keychain. Unlock the iPhone and retry." = "Clé de signature inaccessible dans le trousseau. Déverrouillez l’iPhone et réessayez.";
+"Certificate requested. Wait a few minutes and check the same team again." = "Certificat demandé. Patientez quelques minutes puis réessayez avec la même équipe.";
+"The development certificate or its chain could not be verified." = "Impossible de vérifier le certificat de développement ou sa chaîne.";

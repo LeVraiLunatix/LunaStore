@@ -1725,10 +1725,15 @@ dependencies = [
  "idevice",
  "isideload",
  "plist",
+ "rand 0.8.8",
+ "rcgen",
+ "rootcause",
+ "rsa",
  "rustls",
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "x509-cert 0.2.5",
  "zeroize",
 ]
 

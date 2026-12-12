@@ -192,3 +192,8 @@
 "Independent Apple sign-in via isideload. The password is not saved. After restarting LunaStore, sign in again." = "Independent Apple sign-in via isideload. The password is not saved. After restarting LunaStore, sign in again.";
 "Allow technical Anisette data to be sent to ani.iloader.app" = "Allow technical Anisette data to be sent to ani.iloader.app";
 "Sign in on iPhone" = "Sign in on iPhone";
+"Apple 7460. This team has reached its development certificate limit. No certificate was revoked." = "Apple 7460. This team has reached its development certificate limit. No certificate was revoked.";
+"Could not read the team's certificates. Check your connection and sign in again." = "Could not read the team's certificates. Check your connection and sign in again.";
+"Unable to access the signing key in Keychain. Unlock the iPhone and retry." = "Unable to access the signing key in Keychain. Unlock the iPhone and retry.";
+"Certificate requested. Wait a few minutes and check the same team again." = "Certificate requested. Wait a few minutes and check the same team again.";
+"The development certificate or its chain could not be verified." = "The development certificate or its chain could not be verified."

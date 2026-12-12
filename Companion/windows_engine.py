@@ -42,7 +42,17 @@ ERRORS = {
     "teams": "Équipe indisponible. Vérifie ton compte et les accords sur developer.apple.com.",
     "session": "Session Apple indisponible. Relance le compagnon et reconnecte-toi.",
     "register": "Apple n’a pas enregistré cet iPhone. Vérifie les droits et quotas de l’équipe.",
-    "certificate": "Certificat indisponible. Vérifie le quota et les clés de l’équipe. Aucun certificat révoqué.",
+    "cert_quota": "Apple 7460 · Limite de certificats atteinte pour cette équipe. Ouvre Certificats. Aucun certificat révoqué.",
+    "cert_list": "Impossible de lire les certificats chez Apple. Vérifie la connexion et reconnecte-toi. Aucune limite confirmée.",
+    "cert_read": "Windows ne peut pas lire la clé de LunaStore. Vérifie le Gestionnaire d’identifiants et ta session Windows.",
+    "cert_save": "Windows n’a pas confirmé la sauvegarde de la clé. Aucun certificat demandé. Vérifie le Gestionnaire d’identifiants.",
+    "cert_key": "Clé de signature LunaStore illisible. Elle a été conservée. Vérifie le compte et la session Windows.",
+    "cert_generate": "Impossible de générer la clé de signature sur ce PC.",
+    "cert_format": "Le format d’un certificat renvoyé par Apple est illisible. Ouvre Certificats.",
+    "cert_chain": "Chaîne de certification Apple non vérifiable. Vérifie le profil et l’heure du PC.",
+    "cert_csr": "Impossible de préparer la demande de certificat sur ce PC.",
+    "cert_request": "Apple n’a pas confirmé la demande de certificat. Vérifie tes accords sur developer.apple.com et l’équipe choisie.",
+    "cert_pending": "Certificat demandé mais pas encore visible. Attends quelques minutes et clique sur Certificats avant de réessayer.",
     "appids": "Création des identifiants refusée. Vérifie le quota de l’équipe.",
     "provision": "Impossible d’obtenir le profil auprès d’Apple.",
     "profile": "Profil invalide pour cet iPhone, cette app ou ce certificat.",
@@ -52,6 +62,13 @@ ERRORS = {
     "lookup": "Impossible de confirmer la version installée. Vérifie l’iPhone.",
     "timeout": "Délai dépassé. Vérifie la connexion et l’état de l’iPhone.",
 }
+
+
+class CertificateError(Rejected):
+    def __init__(self, code, number=None):
+        self.code = code
+        prefix = f"Apple {number} · " if type(number) is int else ""
+        super().__init__(prefix + ERRORS[code] + f" [{code}]")
 
 
 class Worker:
@@ -75,17 +92,22 @@ class Worker:
                 self.process.stdin.flush()
             send(dict(op=op, **args))
             args.clear()
+            number = None
             while True:
                 line = self.process.stdout.readline(65536)
                 require(line, "Moteur Windows arrêté. Relance le compagnon.")
                 value = json.loads(line)
-                if "prompt" in value:
+                if "apple_code" in value:
+                    number = value["apple_code"]
+                elif "prompt" in value:
                     send(prompt(value) if prompt else {})
                 elif "stage" in value:
                     if stage:
                         stage(value["stage"])
                 elif "ok" in value:
                     return value["ok"]
+                elif value.get("error", "").startswith("cert_") and value["error"] in ERRORS:
+                    raise CertificateError(value["error"], number)
                 else:
                     raise Rejected(ERRORS.get(value.get("error"), "Opération refusée."))
 

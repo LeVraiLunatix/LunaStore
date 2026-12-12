@@ -19,12 +19,10 @@ use isideload::{
         AppIdsApi, CertificatesApi, DeveloperSession, DeveloperTeam, DevicesApi, TeamsApi,
     },
     sideload::{
-        application::Application,
-        builder::{ExtensionsBehavior, MaxCertsBehavior},
-        cert_identity::CertificateIdentity,
+        application::Application, builder::ExtensionsBehavior, cert_identity::CertificateIdentity,
         install::install_app,
     },
-    util::{callbacks::MaxCertsCallbackBox, device::IdeviceInfo, keyring_storage::KeyringStorage},
+    util::{device::IdeviceInfo, keyring_storage::KeyringStorage},
 };
 use plist::{Dictionary, Value as P};
 use serde_json::{Value, json};
@@ -37,6 +35,8 @@ use std::{
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, &'static str>;
+
+mod identity;
 
 #[cfg(not(feature = "mobile"))]
 fn send(value: Value) {
@@ -264,23 +264,13 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         return Err("bundle");
     }
     send(json!({"stage":"provision"}));
+    let identity = identity::resolve(&mut account.session, team, &account.email).await?;
+    let cert = identity.certificate.to_der().map_err(|_| "cert_format")?;
     let session = &mut account.session;
     session
         .ensure_device_registered(team, &info.name, &info.udid, None)
         .await
         .map_err(|_| "register")?;
-    let storage = KeyringStorage::new("LunaStore.Development".into());
-    let identity = CertificateIdentity::retrieve(
-        "LunaStore",
-        &account.email,
-        session,
-        team,
-        &storage,
-        &MaxCertsBehavior::<MaxCertsCallbackBox>::Error,
-    )
-    .await
-    .map_err(|_| "certificate")?;
-    let cert = identity.certificate.to_der().map_err(|_| "certificate")?;
     let ids = app
         .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
         .await
@@ -305,7 +295,7 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     send(json!({"stage":"sign"}));
     let chain = identity
         .profile_to_certificate_chain(&profiles[0].3)
-        .map_err(|_| "certificate")?;
+        .map_err(|_| "cert_chain")?;
     let signer = RustCryptoCmsSigner::new(identity.private_key, identity.certificate, chain);
     let mut settings =
         BundleSigningSettings::new(&team.team_id, profiles[0].1.clone(), Some(&signer));
@@ -432,7 +422,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             *state = Some(account);
             Ok(result)
         }
-        "status" | "install" | "prepare-phone" => {
+        "status" | "install" | "prepare-phone" | "certificates" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -443,6 +433,9 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
                 .ok_or("teams")?;
             if req["op"] == "install" {
                 return install(login, &team, &req).await;
+            }
+            if req["op"] == "certificates" {
+                return identity::inspect(&mut login.session, &team, &login.email).await;
             }
             #[cfg(not(feature = "mobile"))]
             if req["op"] == "prepare-phone" && req["consent"] == true {
@@ -483,7 +476,7 @@ async fn main() {
             Some("install") => 780,
             Some("login") => 300,
             Some("prepare-phone") => 90,
-            Some("status") => 50,
+            Some("status" | "certificates") => 50,
             _ => 12,
         };
         let response =

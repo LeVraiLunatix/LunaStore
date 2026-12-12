@@ -95,7 +95,12 @@ final class DeviceSigner {
         case "pair": String(localized: "Invalid or expired RemotePairing file. Pair again over USB.")
         case "port", "vpn", "rsd", "tunnel", "timeout": String(localized: "Check Wi-Fi, LocalDevVPN and the RemotePairing port.") + " · \(code)"
         case "auth", "teams", "session": String(localized: "Check your Apple Account and sign in again.") + " · \(code)"
-        case "certificate": String(localized: "Development certificate unavailable. No certificates were revoked.")
+        case "cert_quota": String(localized: "Apple 7460. This team has reached its development certificate limit. No certificate was revoked.")
+        case "cert_list": String(localized: "Could not read the team's certificates. Check your connection and sign in again.")
+        case "cert_read", "cert_key", "cert_save": String(localized: "Unable to access the signing key in Keychain. Unlock the iPhone and retry.") + " · \(code)"
+        case "cert_pending": String(localized: "Certificate requested. Wait a few minutes and check the same team again.")
+        case "cert_chain", "cert_format": String(localized: "The development certificate or its chain could not be verified.") + " · \(code)"
+        case "cert_request", "cert_generate", "cert_csr": String(localized: "Development certificate unavailable. No certificates were revoked.") + " · \(code)"
         case "lookup", "install": String(localized: "Installation unconfirmed")
         default: "LunaStore · \(code)"
         }
