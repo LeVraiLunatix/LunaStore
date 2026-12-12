@@ -17,8 +17,8 @@ print(phone["udid"])
 xcrun simctl bootstatus "$device" -b > "$PWD/build/boot.log" &
 boot=$!
 xcodebuild -project LunaStore.xcodeproj -scheme LunaStore -configuration Debug \
-  -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$derived" \
-  CODE_SIGNING_ALLOWED=NO build
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" \
+  ARCHS=arm64 EXCLUDED_ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- build
 wait "$boot"
 app="$derived/Build/Products/Debug-iphonesimulator/LunaStore.app"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
@@ -33,7 +33,7 @@ capture() {
     -AppleLanguages '(fr)' -AppleLocale fr_FR -onboarded "$onboarded"
   if [[ "$onboarded" == "YES" ]]; then
     local marker="$data/tmp/tab-$tab.ready"
-    for i in {1..35}; do
+    for i in {1..60}; do
       if [[ -f "$marker" ]]; then break; fi
       sleep 1
     done
@@ -44,7 +44,7 @@ capture() {
     fi
     echo "$name · $(cat "$marker") items"
   fi
-  sleep 4
+  if [[ "$tab" == "welcome" ]]; then sleep 12; else sleep 5; fi
   xcrun simctl io "$device" screenshot "$out/$name.png"
 }
 capture 01-bienvenue welcome light

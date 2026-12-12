@@ -1,6 +1,10 @@
 name: iOS
 on:
   push:
+    paths-ignore:
+      - 'Tools/screenshots.sh'
+      - '.github/workflows/screenshots.yml'
+      - '**.md'
   pull_request:
   workflow_dispatch:
 permissions:
@@ -26,16 +30,6 @@ jobs:
           name: LunaStore-unsigned
           path: build/LunaStore.ipa
           if-no-files-found: error
-      - name: Capture French iPhone screens
-        id: screens
-        run: bash Tools/screenshots.sh
-      - name: Upload screenshots
-        if: always() && steps.screens.outcome != 'skipped'
-        uses: actions/upload-artifact@v6
-        with:
-          name: LunaStore-iPhone
-          path: build/Screenshots/*.png
-          if-no-files-found: warn
       - name: Portable tests
         run: |
           python -m unittest discover -s Companion -v

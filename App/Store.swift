@@ -30,9 +30,9 @@ final class Store {
     init() throws {
         container = try ModelContainer(for: Repository.self, Tracked.self, Event.self)
         #if targetEnvironment(simulator)
-        if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"].flatMap(Int.init),
-           (0...4).contains(tab) {
-            selected = tab
+        if let screen = ProcessInfo.processInfo.environment["LUNA_TAB"] {
+            UserDefaults.standard.set(screen != "welcome", forKey: "onboarded")
+            if let tab = Int(screen), (0...4).contains(tab) { selected = tab }
         }
         #endif
         sources = try context.fetch(FetchDescriptor<Repository>(sortBy: [SortDescriptor(\.origin)]))
