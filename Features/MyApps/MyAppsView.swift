@@ -11,7 +11,7 @@ struct MyAppsView: View {
                     ContentUnavailableView {
                         Label("No managed apps", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Only installations confirmed by your Mac appear here.")
+                        Text("Only installations confirmed by your computer appear here.")
                     } actions: {
                         Button("Import IPA") { importing = true }.disabled(store.busy)
                     }
@@ -165,7 +165,7 @@ struct ReviewView: View {
                     }
                 }
                 Section {
-                    Text("Xcode will sign this build for development. Missing capabilities may affect the app. Installing over a matching ID can replace an existing app.")
+                    Text("Your computer will sign this build for development. Missing capabilities may affect the app. Installing over a matching ID can replace an existing app.")
                     Button("Sign and install") { Task { await store.respond(true) } }
                         .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
                 }

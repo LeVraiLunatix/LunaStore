@@ -3,10 +3,20 @@ import Foundation
 struct Pairing: Sendable {
     let base: URL
     let pin, token: String
+
+    static func localHost(_ host: String) -> Bool {
+        if host.lowercased().hasSuffix(".local") { return host.count > 6 }
+        let fields = host.components(separatedBy: ".")
+        let octets = fields.compactMap { UInt8($0) }
+        guard fields.count == 4, octets.count == 4, octets.map({ String($0) }) == fields else { return false }
+        return octets[0] == 10 || (octets[0] == 172 && (16...31).contains(octets[1]))
+            || (octets[0] == 192 && octets[1] == 168)
+    }
+
     init(_ raw: String) throws {
         let fields = raw.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
         guard fields.count == 3, fields[1].validDigest, fields[2].validDigest,
-              let url = try? Catalog.secure(fields[0]), let host = url.host, host.hasSuffix(".local"),
+              let url = try? Catalog.secure(fields[0]), let host = url.host, Self.localHost(host),
               url.path.isEmpty, url.query == nil, let port = url.port, (1...65535).contains(port)
         else { throw StoreError.invalid("Pairing code") }
         base = url

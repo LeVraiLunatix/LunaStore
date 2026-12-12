@@ -15,8 +15,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan the private pairing QR code on your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Connect to your paired Mac and test local developer services.</string>
+	<string>Connect to your paired computer and test local developer services.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

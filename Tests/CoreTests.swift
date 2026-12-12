@@ -33,6 +33,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try Pairing(code).token, digest)
         XCTAssertThrowsError(try Pairing(code.replacingOccurrences(of: ".local", with: ".org")))
         XCTAssertThrowsError(try Pairing(code + "x"))
+        for host in ["192.168.1.15", "172.16.0.4", "172.31.5.33", "10.0.0.1"] {
+            XCTAssertNoThrow(try Pairing(code.replacingOccurrences(of: "my-mac.local", with: host)))
+        }
+        for host in ["172.32.0.1", "172.15.0.1", "127.0.0.1", "8.8.8.8", "192.168.2.400", "10.0.0.2.example.com"] {
+            XCTAssertThrowsError(try Pairing(code.replacingOccurrences(of: "my-mac.local", with: host)))
+        }
     }
 
     func testRefresh() {

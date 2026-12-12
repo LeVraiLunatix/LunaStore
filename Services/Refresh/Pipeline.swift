@@ -74,7 +74,10 @@ extension Store {
         do {
             try job.validate(bundle: candidate.audit.bundle, hash: candidate.digest)
             if let current = Bundle.main.bundleIdentifier, job.parts.contains(where: { $0.target == current }) {
-                try check(candidate.listing == nil && candidate.audit.bundle == current, "LunaStore · Files")
+                let original = candidate.audit.bundle
+                let windowsSelf = original == "app.lunastore.lunastore"
+                    && current == "ls.\(job.team.lowercased()).\(original)"
+                try check(candidate.listing == nil && (original == current || windowsSelf), "LunaStore · Files")
             }
             if let previous = apps.first(where: { $0.bundle == candidate.audit.bundle })?.record {
                 try check(previous.receipt.team == job.team && previous.receipt.profiles.first?.id == job.parts.first?.target,

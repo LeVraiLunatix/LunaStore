@@ -14,7 +14,7 @@ enum Keychain {
         var item: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &item)
         guard status == errSecSuccess, let bytes = item as? Data else {
-            throw StoreError.invalid(String(localized: "Pair your Mac in Settings."))
+            throw StoreError.invalid(String(localized: "Pair a computer in Settings."))
         }
         return try Pairing(String(decoding: bytes, as: UTF8.self))
     }

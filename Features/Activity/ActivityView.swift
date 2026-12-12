@@ -58,7 +58,7 @@ struct EventDetails: View {
             }
         }
         .navigationTitle(event.label)
-        .confirmationDialog("Check your device first. This cannot cancel a Mac installation.", isPresented: $confirm, titleVisibility: .visible) {
+        .confirmationDialog("Check your device first. This cannot cancel an installation already started.", isPresented: $confirm, titleVisibility: .visible) {
             Button("Forget pending result", role: .destructive) { event.pending = nil; store.save() }
         }
     }

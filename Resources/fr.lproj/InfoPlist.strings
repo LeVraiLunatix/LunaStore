@@ -1,1 +1,2 @@
-"NSLocalNetworkUsageDescription" = "Connexion à votre Mac jumelé et diagnostic des services de développement locaux.";
+"NSLocalNetworkUsageDescription" = "Connexion à votre ordinateur jumelé et diagnostic des services de développement locaux.";
+"NSCameraUsageDescription" = "Scannez le QR code privé sur votre ordinateur pour le jumeler à LunaStore.";

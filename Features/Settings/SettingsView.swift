@@ -1,4 +1,6 @@
 import SwiftUI
+import VisionKit
+import AVFoundation
 
 struct SettingsView: View {
     @Environment(Store.self) var store
@@ -13,7 +15,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Signing") {
-                    NavigationLink { PairingView() } label: { Label("Apple Account & Mac", systemImage: "desktopcomputer") }
+                    NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
                     NavigationLink {
                         List {
                             AccountInfo()
@@ -36,7 +38,7 @@ struct SettingsView: View {
                         Task { await store.notifications(value) }
                     }))
                 } footer: {
-                    Text("iOS chooses when to run. Keep your paired Mac awake and on the same network.")
+                    Text("iOS chooses when to run. Keep your computer awake and connected to this iPhone.")
                 }
                 Section {
                     Picker("Appearance", selection: $appearance) {
@@ -74,7 +76,7 @@ struct AccountInfo: View {
     @Environment(Store.self) var store
     var body: some View {
         Section("Apple Account") {
-            Text("On your Mac, sign in under Xcode › Settings › Accounts. Complete two-factor verification there and choose your team. Never paste an Apple password here.")
+            Text("On Windows, sign in and complete two-factor verification in LunaStore Companion. On Mac, use Xcode. Never enter your Apple password here.")
             if let status = store.paired {
                 LabeledContent("Team", value: status.team)
                 LabeledContent("Device suffix", value: status.device)
@@ -91,18 +93,92 @@ struct AccountInfo: View {
 struct PairingControls: View {
     @Environment(Store.self) var store
     @State private var code = ""
+    @State private var scanning = false
+    @State private var scanError = false
     var body: some View {
-        Section("Pair Mac") {
-            Text("Connect this iPhone by USB, trust the Mac and enable Developer Mode. Start Companion/server.py on your Mac as described in the README. Copy its private code.")
+        Section("Pair a computer") {
+            Text("On Windows, open Apple Devices and connect this iPhone by USB. Trust the PC, enable Developer Mode and open LunaStore Companion. On the same Wi-Fi, scan your computer’s QR code or paste its private code.")
             SecureField("Private pairing code", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled()
+            if DataScannerViewController.isSupported {
+                Button("Scan pairing QR code", systemImage: "qrcode.viewfinder") {
+                    Task {
+                        if await AVCaptureDevice.requestAccess(for: .video), DataScannerViewController.isAvailable {
+                            scanning = true
+                        } else { scanError = true }
+                    }
+                }
+                .disabled(store.checking || store.busy)
+                .sheet(isPresented: $scanning) {
+                    NavigationStack {
+                        PairScanner { result in
+                            scanning = false
+                            if let result { code = result } else { scanError = true }
+                        }
+                        .navigationTitle("Scan pairing QR code")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button("Cancel") { scanning = false } }
+                    }
+                }
+            }
+            if scanError { Text("Scan unavailable. Paste your private code instead.").foregroundStyle(.secondary) }
+            if let pair = try? Pairing(code) {
+                Text(pair.base.absoluteString).font(.footnote.monospaced())
+            }
             Button("Verify and save") {
                 let input = code
                 code = ""
                 Task { await store.pair(input) }
             }.disabled(code.isEmpty || store.checking || store.busy)
-            Text("Your Mac receives the IPA for inspection. You approve signing after reviewing permissions on this iPhone.")
+            if let status = store.paired {
+                Label("Connected", systemImage: "checkmark.shield.fill")
+                LabeledContent("Device suffix", value: status.device)
+            }
+            Text("Your computer receives the IPA for inspection. You approve signing on this iPhone.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct PairScanner: UIViewControllerRepresentable {
+    let finish: @MainActor (String?) -> Void
+
+    @MainActor final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        var finish: (@MainActor (String?) -> Void)?
+
+        func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem],
+                         allItems: [RecognizedItem]) {
+            for item in addedItems {
+                guard case .barcode(let barcode) = item, let payload = barcode.payloadStringValue,
+                      payload.hasPrefix("LUNA1|") else { continue }
+                let value = String(payload.dropFirst(6))
+                guard (try? Pairing(value)) != nil else { continue }
+                dataScanner.stopScanning()
+                finish?(value)
+                finish = nil
+                return
+            }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        let coordinator = Coordinator()
+        coordinator.finish = finish
+        return coordinator
+    }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
+                                                recognizesMultipleItems: false)
+        scanner.delegate = context.coordinator
+        Task { @MainActor in
+            do { try scanner.startScanning() } catch { finish(nil) }
+        }
+        return scanner
+    }
+
+    func updateUIViewController(_ controller: DataScannerViewController, context: Context) {}
+    static func dismantleUIViewController(_ controller: DataScannerViewController, coordinator: Coordinator) {
+        controller.stopScanning()
     }
 }
 
@@ -112,11 +188,11 @@ struct PairingView: View {
         Form {
             AccountInfo()
             PairingControls()
-            Button("Forget Mac", role: .destructive) {
+            Button("Forget computer", role: .destructive) {
                 do { try Keychain.clear(); store.paired = nil }
                 catch { store.report(error) }
             }.disabled(store.busy || store.checking)
-        }.navigationTitle("Apple Account & Mac")
+        }.navigationTitle("Apple Account & computer")
     }
 }
 
@@ -125,7 +201,7 @@ struct VPNControls: View {
     var body: some View {
         let vpn = store.vpn
         Section("LocalDevVPN") {
-            Text("Optional for diagnostics. The Mac handles pairing and installation. This test checks a TCP port only.")
+            Text("Optional for diagnostics. The computer handles pairing and installation. This test checks a TCP port only.")
             if vpn.available {
                 Button("Request VPN connection") { Task { await vpn.connect() } }
             } else {

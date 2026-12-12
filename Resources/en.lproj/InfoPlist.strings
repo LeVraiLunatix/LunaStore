@@ -1,1 +1,2 @@
-"NSLocalNetworkUsageDescription" = "Connect to your paired Mac and test local developer services.";
+"NSLocalNetworkUsageDescription" = "Connect to your paired computer and test local developer services.";
+"NSCameraUsageDescription" = "Scan the private pairing QR code on your computer.";

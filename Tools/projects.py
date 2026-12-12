@@ -125,7 +125,8 @@ if __name__ == "__main__":
         "BGTaskSchedulerPermittedIdentifiers": ["$(PRODUCT_BUNDLE_IDENTIFIER).refresh"],
         "UIBackgroundModes": ["fetch"],
         "LSApplicationQueriesSchemes": ["localdevvpn"],
-        "NSLocalNetworkUsageDescription": "Connect to your paired Mac and test local developer services.",
+        "NSCameraUsageDescription": "Scan the private pairing QR code on your computer.",
+        "NSLocalNetworkUsageDescription": "Connect to your paired computer and test local developer services.",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
         "UIRequiredDeviceCapabilities": ["arm64"]
     }))
