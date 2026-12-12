@@ -28,13 +28,13 @@ final class Store {
     var listings: [Listing] { sources.flatMap { $0.feed?.apps ?? [] } }
 
     init() throws {
+        container = try ModelContainer(for: Repository.self, Tracked.self, Event.self)
         #if targetEnvironment(simulator)
         if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"].flatMap(Int.init),
            (0...4).contains(tab) {
             selected = tab
         }
         #endif
-        container = try ModelContainer(for: Repository.self, Tracked.self, Event.self)
         sources = try context.fetch(FetchDescriptor<Repository>(sortBy: [SortDescriptor(\.origin)]))
         apps = try context.fetch(FetchDescriptor<Tracked>(sortBy: [SortDescriptor(\.expiry)]))
         events = try context.fetch(FetchDescriptor<Event>(sortBy: [SortDescriptor(\.started, order: .reverse)]))

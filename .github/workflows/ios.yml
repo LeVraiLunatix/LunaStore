@@ -10,8 +10,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Toolchain
@@ -21,26 +21,25 @@ jobs:
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
       - name: Build ARM64
         run: bash Tools/build-ipa.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: LunaStore-unsigned
           path: build/LunaStore.ipa
           if-no-files-found: error
       - name: Capture French iPhone screens
+        id: screens
         run: bash Tools/screenshots.sh
       - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && steps.screens.outcome != 'skipped'
+        uses: actions/upload-artifact@v6
         with:
           name: LunaStore-iPhone
           path: build/Screenshots/*.png
           if-no-files-found: warn
       - name: Portable tests
-        if: always()
         run: |
           python -m unittest discover -s Companion -v
           swift test
       - name: Check profiles target
-        if: always()
         run: |
           xcodebuild -project Companion/Seed.xcodeproj -scheme Seed -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

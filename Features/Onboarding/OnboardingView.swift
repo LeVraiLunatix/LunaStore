@@ -15,30 +15,8 @@ struct OnboardingView: View {
             VStack {
                 ProgressView(value: Double(page + 1), total: 8).padding(.horizontal, 24)
                 List {
-                    VStack(alignment: .leading, spacing: 22) {
-                        Image(systemName: symbols[page]).font(.system(size: 50, weight: .medium))
-                            .foregroundStyle(Color.lunar).accessibilityHidden(true)
-                        Text(titles[page]).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    }.listRowBackground(Color.clear)
-                    switch page {
-                    case 0:
-                        Text("Discover independent apps and manage their signatures from your iPhone.")
-                    case 1:
-                        Text("Add trusted catalogs or import an IPA. Review permissions before your personal Mac signs and installs the app.")
-                        Text("Free accounts have short-lived profiles and limited App IDs. Keep backups before reinstalling.")
-                    case 2:
-                        Text("On your Mac, sign in under Xcode › Settings › Accounts. Complete two-factor verification there and choose your team. Never paste an Apple password here.")
-                    case 3: VPNControls()
-                    case 4: PairingControls()
-                    case 5: AccountInfo()
-                    case 6:
-                        Text("Get a reminder one day before a tracked signature expires. Background refresh is optional.")
-                        if alerts { Label("Alerts enabled", systemImage: "checkmark.circle") }
-                        else { Button("Enable alerts") { Task { await store.notifications(true) } } }
-                    default:
-                        Text("Discover starts with Sona and Drivecord. Your iPhone will contact their public repositories. Manage them in Sources.")
-                        if store.paired == nil { Text("Browse now and pair a Mac in Settings before installing.") }
-                    }
+                    header
+                    pageContent
                 }.scrollContentBackground(.hidden).id(page)
                 Button {
                     if page == 7 { onboarded = true }
@@ -56,8 +34,42 @@ struct OnboardingView: View {
                         Button("Back", systemImage: "chevron.left") { page -= 1 }
                     }
                 }
-                if page < 7 { Button("Skip setup") { page = 7 } }
+                if page < 7 {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Skip setup") { page = 7 }
+                    }
+                }
             }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Image(systemName: symbols[page]).font(.system(size: 50, weight: .medium))
+                .foregroundStyle(Color.lunar).accessibilityHidden(true)
+            Text(titles[page]).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+        }.listRowBackground(Color.clear)
+    }
+
+    @ViewBuilder private var pageContent: some View {
+        switch page {
+        case 0:
+            Text("Discover independent apps and manage their signatures from your iPhone.")
+        case 1:
+            Text("Add trusted catalogs or import an IPA. Review permissions before your personal Mac signs and installs the app.")
+            Text("Free accounts have short-lived profiles and limited App IDs. Keep backups before reinstalling.")
+        case 2:
+            Text("On your Mac, sign in under Xcode › Settings › Accounts. Complete two-factor verification there and choose your team. Never paste an Apple password here.")
+        case 3: VPNControls()
+        case 4: PairingControls()
+        case 5: AccountInfo()
+        case 6:
+            Text("Get a reminder one day before a tracked signature expires. Background refresh is optional.")
+            if alerts { Label("Alerts enabled", systemImage: "checkmark.circle") }
+            else { Button("Enable alerts") { Task { await store.notifications(true) } } }
+        default:
+            Text("Discover starts with Sona and Drivecord. Your iPhone will contact their public repositories. Manage them in Sources.")
+            if store.paired == nil { Text("Browse now and pair a Mac in Settings before installing.") }
         }
     }
 }
