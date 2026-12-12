@@ -2,6 +2,10 @@
 
 ## Résultats au 12 décembre 2026
 
+Le commit `e9c439e` a produit [l’IPA avec jumelage Windows](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49032162564). SHA-256 `4229940e3a0ab8678968e6941908f6e52452ecc6ad4849818b7341d70e1bb0a5`. Sur PC, les six tests spécifiques au compagnon Windows ont réussi. Ils couvrent le serveur HTTPS sur boucle locale, DPAPI, les noms de fichiers, la substitution d’IPA, le rejet d’un binaire invalide et la signature ad hoc d’une copie ARM64 par le moteur Rust. Le diagnostic de l’exécutable vérifie l’empreinte de l’IPA intégrée, le QR et DPAPI. Aucun compte Apple utilisé, aucun iPhone détecté pendant cette vérification.
+
+### Version précédente et captures
+
 Le commit `aded510` a produit [l’IPA](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49014542697) et [les huit captures](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49014542593). Les deux horodatages du catalogue ont été contrôlés après relance du simulateur. L’empreinte SHA-256 de LunaStore.ipa est `d2c3712804ec6abf22d31fa387fc319a5f08477acfde12e554492d2fa0fb4214`.
 
 | Contrôle | Résultat et portée |
@@ -12,7 +16,7 @@ Le commit `aded510` a produit [l’IPA](https://github.com/LeVraiLunatix/LunaSto
 | Tests GitHub Actions | 7 tests du compagnon et 6 tests Swift réussis. Le 7ᵉ test Swift de lecture des IPA publics a été ignoré en CI faute de téléchargements locaux. Il a réussi sous WSL. |
 | Simulation | Lancement sur iPhone 17 Pro simulé, cinq onglets en français, écran d’accueil, modes clair et sombre. Mes apps et Activité sont vides en l’absence d’installations. |
 | Ressources Xcode | Décodage OpenStep des deux projets, contrôle des références de fichiers, des cibles des schémas XML, des catalogues JSON et du plist. Icône opaque de 1024 px contrôlée visuellement. |
-| Installation physique | Non exécutée. La signature avec un compte Apple, le jumelage et le renouvellement réel demandent un Mac configuré et un iPhone physique. |
+| Installation physique | Non exécutée. La signature avec un compte Apple, le jumelage et le renouvellement réel demandent un ordinateur configuré et un iPhone physique. |
 
 Les tests Swift couvrent aussi le format classique, des URL ou empreintes invalides, le format du code de jumelage, les délais de renouvellement et le refus des reçus incohérents. Les tests du compagnon couvrent traversée de répertoire, liens symboliques, collisions, lecture d’extensions, contrôle de l’équipe, remplacement de LunaStore, transport, intégrité, exclusion mutuelle, annulation et refus de déclarer une installation réussie après échec. Les appels aux utilitaires Apple sont remplacés dans les tests. La réécriture du plist et le reconditionnement de l’archive utilisent les vrais fichiers de test.
 
@@ -58,10 +62,10 @@ Le code associe l’URL HTTPS locale, l’empreinte SHA-256 du certificat DER et
 
 | Route | Effet |
 |---|---|
-| GET /status | Interroge CoreDevice et les identités de signature locales. Ne prouve pas qu’Apple accordera le prochain profil. |
+| GET /status | Interroge l’iPhone USB et les certificats du portail sous Windows, ou CoreDevice et les identités locales sur Mac. Ne prouve pas qu’Apple accordera le prochain profil. |
 | POST /review | Reçoit les octets et X-SHA256, vérifie le hachage, extrait sous garde et prépare une revue valable dix minutes. |
 | DELETE /jobs/{id} | Libère une revue encore en attente. Aucun retour arrière après le lancement de la signature. |
 | POST /jobs/{id} | Engage une seule fois la demande associée. Un appel répété renvoie son état. |
 | GET /jobs/{id} | Fournit la phase, l’erreur technique filtrée ou le reçu. Les résultats restent en mémoire pendant 24 heures au maximum. |
 
-Les réponses positives à l’installation exigent à la fois le succès de la commande et la présence de l’identifiant final dans installedApplications. Le client valide aussi le numéro de travail, le hachage de l’IPA, le plan lié à l’équipe et à l’appareil, la liste des profils et leur validité.
+Sous Windows, la confirmation implique le succès du transfert et de l’installation, puis la correspondance de l’identifiant et du numéro de build dans Installation Proxy. Sur Mac, les réponses positives à l’installation exigent à la fois le succès de la commande et la présence de l’identifiant final dans installedApplications. Le client valide aussi le numéro de travail, le hachage de l’IPA, le plan lié à l’équipe et à l’appareil, la liste des profils et leur validité.

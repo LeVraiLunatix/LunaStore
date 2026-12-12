@@ -81,7 +81,8 @@ def read_bundle(folder):
     data = plistlib.loads(info.read_bytes())
     bid, binary = data["CFBundleIdentifier"], data["CFBundleExecutable"]
     require(BUNDLE.fullmatch(bid) and len(bid) <= 220, "Invalid bundle ID")
-    require(binary and Path(binary).name == binary and (folder / binary).is_file(),
+    require(isinstance(binary, str) and binary and not any(c in binary for c in "/\\:")
+            and Path(binary).name == binary and (folder / binary).is_file(),
             "Invalid executable")
     (folder / binary).chmod(0o700)
     return data

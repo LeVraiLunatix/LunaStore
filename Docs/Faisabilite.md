@@ -1,5 +1,7 @@
 # Décisions d’architecture du 12 décembre 2026
 
+Le [compagnon Windows](Windows.md) permet la première installation, le jumelage HTTPS par QR et le renouvellement USB sans Mac personnel. La signature et les profils passent par isideload et apple-codesign-quick, le transfert et la vérification par idevice. Le service tiers Anisette est annoncé avant connexion. La validation sur appareil physique reste à faire. Le tableau suivant détaille le chemin Mac historique.
+
 | Fonction | Exécutant et limites |
 |---|---|
 | Catalogues, bibliothèque, import, SHA-256, rappels | iPhone. Les données reflètent les installations confirmées par le compagnon, sans inventaire des autres applications. |

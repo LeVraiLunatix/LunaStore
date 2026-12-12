@@ -1,4 +1,4 @@
-"""Single-user HTTPS bridge for an explicitly paired Mac. Python 3.11+."""
+"""Single-user HTTPS bridge for an explicitly paired computer. Python 3.11+."""
 import argparse
 import hashlib
 import hmac
@@ -150,11 +150,11 @@ class Server(ThreadingHTTPServer):
         self.jobs.expire()
 
 
-def serve(address, engine, cert, key, token):
+def serve(address, engine, cert, key, token, *, password=None):
     server = Server(address, Handler)
     server.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server.context.minimum_version = ssl.TLSVersion.TLSv1_2
-    server.context.load_cert_chain(cert, key)
+    server.context.load_cert_chain(cert, key, password=password)
     server.auth = ("Bearer " + token).encode()
     server.jobs = Jobs(engine)
     return server

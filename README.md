@@ -1,16 +1,20 @@
 # LunaStore
 
-Application SwiftUI en français et en anglais, pour iPhone ARM64 sous iOS 26. Le catalogue fonctionne sur l’iPhone. Pour signer et installer une app, cette version utilise votre Mac, Xcode et un iPhone jumelé.
+Application SwiftUI en français et en anglais, pour iPhone ARM64 sous iOS 26. Le catalogue fonctionne sur l’iPhone. Pour signer et installer, utilisez le compagnon Windows avec l’iPhone en USB ou, au choix, le compagnon Mac.
+
+## Démarrer avec Windows sans Mac personnel
+
+Ouvrez **Appareils Apple**, branchez l’iPhone, confirmez la confiance puis lancez **LunaStore-Companion.exe**. L’IPA est intégrée. Sélectionnez votre équipe, cliquez sur **Installer ou renouveler LunaStore**, puis affichez le QR code pour jumeler le PC depuis l’app. Consultez le [guide Windows](Docs/Windows.md) pour les prérequis, le service tiers Anisette, le dépannage et la compilation. Le compagnon Windows est expérimental.
 
 **État de validation** — La cible ARM64 et le compagnon Seed compilent sur GitHub Actions avec Xcode 26.6. L’interface a été lancée sur le simulateur iPhone 17 Pro. La signature de développement et l’installation sur iPhone physique restent à vérifier. [Analyse des références et limites](Docs/Faisabilite.md) · [Résultats et plan de validation](Docs/Validation.md).
 
 ## Récupérer la compilation et les captures
 
-Sur GitHub, ouvrez [Actions › iOS](https://github.com/LeVraiLunatix/LunaStore/actions/workflows/ios.yml), choisissez la dernière exécution réussie et téléchargez l’artefact **LunaStore-unsigned**. Décompressez l’archive pour obtenir LunaStore.ipa. Ce fichier doit être signé et provisionné pour votre appareil. Pour garder votre propre identifiant et préparer le renouvellement, suivez les sections 1 et 4.
+Sur GitHub, ouvrez [Actions › iOS](https://github.com/LeVraiLunatix/LunaStore/actions/workflows/ios.yml), choisissez la dernière exécution réussie et téléchargez l’artefact **LunaStore-unsigned**. Décompressez l’archive pour obtenir LunaStore.ipa. Ce fichier doit être signé et provisionné pour votre appareil. Avec Windows, utilisez le [guide dédié](Docs/Windows.md). Les lancements manuels du workflow iOS incluent aussi la construction de l’artefact **LunaStore-Windows**.
 
 Le workflow indépendant [iPhone screenshots](https://github.com/LeVraiLunatix/LunaStore/actions/workflows/screenshots.yml) produit l’artefact **LunaStore-iPhone**. Utilisez Run workflow pour régénérer les huit captures depuis la branche choisie. Pour comparer une compilation et ses captures, vérifiez que les deux exécutions utilisent le même commit. Le simulateur consulte les sources publiques, dont le contenu peut évoluer.
 
-## 1. Installer LunaStore sur l’iPhone
+## 1. Option Mac avec Xcode
 
 1. Sur un Mac compatible, installez Xcode 26, le SDK iOS 26 et Python 3.11 ou ultérieur. Ouvrez Xcode une première fois pour installer ses composants. Vérifiez avec `xcodebuild -version`, `xcrun --sdk iphoneos --show-sdk-version`, `python3 --version` et `openssl version`. Si nécessaire, sélectionnez cette version de Xcode dans Settings › Locations › Command Line Tools.
 2. Connectez-vous dans Xcode › Settings › Accounts. Effectuez la double authentification chez Apple. Notez votre équipe et son Team ID à dix caractères. Dans Manage Certificates, vérifiez que le Mac possède une identité Apple Development avec sa clé privée. Xcode peut en créer une. Ne révoquez aucun certificat utilisé ailleurs.
@@ -19,7 +23,7 @@ Le workflow indépendant [iPhone screenshots](https://github.com/LeVraiLunatix/L
 5. Dans la cible LunaStore › Signing & Capabilities, choisissez votre équipe, laissez la signature automatique et saisissez un identifiant unique terminé par `.lunastore`. Par exemple, pour le préfixe personnel fictif `fr.exemple.prenom`, utilisez `fr.exemple.prenom.lunastore`. Conservez ce préfixe pour le compagnon.
 6. Sélectionnez votre iPhone et lancez Product › Run. Si iOS le demande, approuvez le développeur dans Réglages › Général › VPN et gestion de l’appareil. Ouvrez LunaStore. La découverte peut être utilisée sans jumelage Mac.
 
-## 2. Jumeler le compagnon
+## 2. Jumeler le compagnon Mac
 
 Depuis le dossier LunaStore sur le Mac, sur un réseau privé de confiance, lancez la commande suivante.
 
@@ -34,21 +38,21 @@ python3 Companion/server.py --host "$(scutil --get LocalHostName).local" \
   --team "$TEAM_ID" --device "$IPHONE_UDID" --namespace "$NAMESPACE"
 ```
 
-Sur l’iPhone, ouvrez Réglages › Compte Apple et Mac. Collez le code entier affiché par votre Mac dans le champ sécurisé, puis touchez **Vérifier et enregistrer**. Autorisez le réseau local. Comparez l’équipe et les six derniers caractères de l’identifiant avec ceux du Mac. Le code est conservé dans le trousseau, limité à cet appareil, accessible après le premier déverrouillage. Ne le partagez avec personne. Le code donne accès à la signature et à l’installation sur cet iPhone.
+Sur l’iPhone, ouvrez Réglages › Compte Apple et ordinateur. Collez le code entier affiché par votre Mac dans le champ sécurisé, puis touchez **Vérifier et enregistrer**. Autorisez le réseau local. Comparez l’équipe et les six derniers caractères de l’identifiant avec ceux du Mac. Le code est conservé dans le trousseau, limité à cet appareil, accessible après le premier déverrouillage. Ne le partagez avec personne. Le code donne accès à la signature et à l’installation sur cet iPhone.
 
 Le jumelage USB de confiance est géré par macOS. Le code HTTPS relie LunaStore au compagnon. L’iPhone communique avec le Mac sur le réseau local même lorsqu’il est branché. Commencez en USB. Pour essayer sans câble, configurez la connexion réseau de l’appareil dans Xcode et vérifiez que `xcrun devicectl device info details --device "$IPHONE_UDID"` fonctionne après débranchement.
 
 ## 3. Installer et renouveler
 
 - Dans **Sources**, contrôlez l’éditeur et l’URL. Les flux Sona et Drivecord sont chargés au premier démarrage après l’accueil. Les sources personnalisées doivent utiliser HTTPS. Tirez pour synchroniser ou utilisez le bouton individuel. Le dernier catalogue lisible est conservé en cas de panne. Balayez une source vers la gauche pour la retirer.
-- Dans **Découvrir**, choisissez Obtenir. Pour une archive locale, choisissez **Mes apps › Importer un IPA**. Sélectionnez exclusivement des logiciels dont vous avez le droit d’installer et de signer une copie. Le fichier est copié, haché et inspecté, puis envoyé au Mac jumelé pour analyse. Seul le Mac extrait le contenu sur disque.
+- Dans **Découvrir**, choisissez Obtenir. Pour une archive locale, choisissez **Mes apps › Importer un IPA**. Sélectionnez exclusivement des logiciels dont vous avez le droit d’installer et de signer une copie. Le fichier est copié, haché et inspecté, puis envoyé à l’ordinateur jumelé pour analyse et extraction.
 - Vérifiez la provenance, la version, les droits, l’équipe, l’appareil et les nouveaux App IDs. Sans empreinte publiée, le SHA-256 lie les deux copies et ne prouve pas l’identité de l’auteur. Une source malveillante peut publier elle-même une empreinte valide. Une app existante avec le même identifiant signé peut être remplacée. Faites une sauvegarde.
-- Après accord, Xcode prépare des profils de développement, codesign signe les composants de l’intérieur vers l’extérieur et vérifie le résultat. Le compagnon reconstruit Signed.ipa temporairement et soumet le paquet .app à devicectl. Seul un résultat positif comportant le bon identifiant produit une entrée dans **Mes apps**. Les barres chiffrées suivent les octets transférés. Les commandes sans mesure fiable affichent une activité indéterminée.
+- Sous Windows, le moteur Rust demande les profils, signe et vérifie l’installation via USB. Sur Mac, après accord, Xcode prépare des profils de développement, codesign signe les composants de l’intérieur vers l’extérieur et vérifie le résultat. Le compagnon reconstruit Signed.ipa temporairement et soumet le paquet .app à devicectl. Seul un résultat positif comportant le bon identifiant produit une entrée dans **Mes apps**. Les barres chiffrées suivent les octets transférés. Les commandes sans mesure fiable affichent une activité indéterminée.
 - **Renouveler** réutilise la même archive, le même appareil et le même plan de signature. Une mise à jour nécessite une nouvelle validation. **Tout renouveler** traite les apps en série. L’échéance retenue est celle du premier profil à expirer. Xcode peut réutiliser un profil encore valide. Une réinstallation réussie ne garantit donc pas sept jours supplémentaires.
-- Dans **Réglages**, activez les rappels et le renouvellement si souhaité. La fenêtre de tentative commence 48 h avant l’échéance. Une nouvelle tentative est demandée après une heure en cas d’échec. iOS garde la décision de lancer et de suspendre la tâche. Le Mac doit rester disponible, avec une session Xcode valide. Pour les gros IPA, privilégiez le premier plan.
+- Dans **Réglages**, activez les rappels et le renouvellement si souhaité. La fenêtre de tentative commence 48 h avant l’échéance. Une nouvelle tentative est demandée après une heure en cas d’échec. iOS garde la décision de lancer et de suspendre la tâche. Le compagnon et la session Apple doivent rester actifs. Windows exige un câble USB. Pour les gros IPA, privilégiez le premier plan.
 - En cas d’interruption, ouvrez **Activité › Vérifier le résultat**. Le compagnon garde les reçus 24 h en mémoire, jusqu’à son arrêt au plus tard. Une demande de validation non confirmée expire après 10 min. Si le reçu est perdu, contrôlez d’abord l’iPhone avant d’oublier le résultat attendu. Le retrait du suivi ne désinstalle rien. Utilisez l’écran d’accueil pour supprimer une app, puis effacez les IPA inutilisés dans Réglages.
 
-## 4. Capacités, limites et auto-renouvellement
+## 4. Capacités, limites et auto-renouvellement sur Mac
 
 Le compagnon construit uniquement la cible locale Companion/Seed.xcodeproj. Il n’exécute aucun projet provenant de l’IPA. Pour chaque bundle, l’identifiant devient `NAMESPACE.apps.ID_ORIGINAL`. Préservez la même équipe et le même préfixe pour conserver l’identité de l’app. Changer d’identité, de trousseau ou de groupe partagé peut rendre des données inaccessibles. Les extensions nécessitent leurs propres App IDs.
 
@@ -76,7 +80,7 @@ Le serveur est personnel. N’ouvrez pas son port 8743 sur Internet. Aucun mot d
 | HTTP 409 | Le Mac traite une autre archive. Terminez ou annulez sa vérification. |
 | Erreur xcodebuild | Vérifiez l’équipe, le compte, les capacités et les quotas. Ouvrez Seed.xcodeproj pour reproduire une compilation avec le même identifiant final. |
 | Erreur devicectl | Vérifiez le câble, le mode développeur, l’UDID, la confiance et l’espace disponible. |
-| VPN accessible mais installation impossible | Le test TCP 10.7.0.1:49152 ne valide pas RemotePairing. Le compagnon Mac reste nécessaire. |
+| VPN accessible mais installation impossible | Le test TCP 10.7.0.1:49152 ne valide pas RemotePairing. Le compagnon Windows ou Mac reste nécessaire. |
 
 Les journaux exportés contiennent l’heure, l’action, les étapes et le résultat. N’y figurent ni jetons, ni noms d’apps, ni identifiants, ni URLs. La bibliothèque décrit le dernier état confirmé. Une suppression manuelle, une révocation ou une restauration externe peuvent rendre cet état obsolète. Il n’y a pas de désactivation avec sauvegarde automatique.
 

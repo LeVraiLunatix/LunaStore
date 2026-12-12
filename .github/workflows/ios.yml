@@ -37,3 +37,28 @@ jobs:
       - name: Check profiles target
         run: |
           xcodebuild -project Companion/Seed.xcodeproj -scheme Seed -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+  windows:
+    if: github.event_name == 'workflow_dispatch'
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v5
+        with:
+          name: LunaStore-unsigned
+          path: build
+      - name: Build and verify Windows companion
+        shell: pwsh
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          ./Companion/build_windows.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LunaStore-Windows
+          path: build/Windows/
+          if-no-files-found: error
