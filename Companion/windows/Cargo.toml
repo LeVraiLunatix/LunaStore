@@ -4,9 +4,18 @@ version = "1.0.0"
 edition = "2024"
 publish = false
 
+[lib]
+name = "luna_mobile"
+path = "src/mobile.rs"
+crate-type = ["staticlib"]
+
+[features]
+mobile = ["idevice/tunnel_tcp_stack", "dep:base64"]
+
 [dependencies]
+base64 = { version = "0.22", optional = true }
 isideload = "=0.5.2"
-idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp"] }
+idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp", "house_arrest"] }
 apple-codesign-quick = "=0.1.0"
 tokio = { version = "1", features = ["macros","rt-multi-thread","time","net"] }
 plist = "1"

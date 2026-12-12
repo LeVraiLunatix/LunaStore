@@ -1,4 +1,4 @@
-//! Windows worker. Local JSON lines over inherited pipes only. Never log Apple responses.
+// Shared signing engine. No logging of Apple responses.
 use apple_codesign_quick::{
     BundleSigningSettings, ProvisioningProfile, RustCryptoCmsSigner, sign_bundle,
 };
@@ -38,11 +38,13 @@ use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, &'static str>;
 
+#[cfg(not(feature = "mobile"))]
 fn send(value: Value) {
     println!("{value}");
     let _ = io::stdout().flush();
 }
 
+#[cfg(not(feature = "mobile"))]
 fn receive() -> Option<Value> {
     let mut line = Zeroizing::new(String::new());
     io::stdin().read_line(&mut line).ok()?;
@@ -53,6 +55,7 @@ fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
     v[k].as_str().filter(|s| !s.is_empty()).ok_or("input")
 }
 
+#[cfg(not(feature = "mobile"))]
 async fn devices() -> Result<Vec<UsbmuxdDevice>> {
     let mut service = UsbmuxdConnection::default().await.map_err(|_| "driver")?;
     let list = service.get_devices().await.map_err(|_| "driver")?;
@@ -62,6 +65,7 @@ async fn devices() -> Result<Vec<UsbmuxdDevice>> {
         .collect())
 }
 
+#[cfg(not(feature = "mobile"))]
 async fn connected(id: &str) -> Result<(UsbmuxdProvider, IdeviceInfo)> {
     let phone = devices()
         .await?
@@ -222,7 +226,13 @@ fn validate_profile(
 
 async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> Result<Value> {
     let device = field(request, "device")?;
+    #[cfg(not(feature = "mobile"))]
     let (provider, info) = connected(device).await?;
+    #[cfg(feature = "mobile")]
+    let (mut link, info) = local_link(request).await?;
+    if !info.udid.eq_ignore_ascii_case(device) {
+        return Err("device");
+    }
     let path = PathBuf::from(field(request, "path")?);
     if !path.is_dir() || path.extension().and_then(|s| s.to_str()) != Some("app") {
         return Err("bundle");
@@ -310,12 +320,24 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     }
     sign_bundle(&path, &settings).map_err(|_| "sign")?;
     send(json!({"stage":"install"}));
-    install_app(&provider, &path, |_| {})
-        .await
-        .map_err(|_| "install")?;
-    let mut proxy = InstallationProxyClient::connect(&provider)
-        .await
-        .map_err(|_| "lookup")?;
+    #[cfg(feature = "mobile")]
+    let mut proxy = {
+        isideload::sideload::install::install_app_rsd(&mut link.0, &mut link.1, &path, |_| {})
+            .await
+            .map_err(|_| "install")?;
+        InstallationProxyClient::connect_rsd(&mut link.0, &mut link.1)
+            .await
+            .map_err(|_| "lookup")?
+    };
+    #[cfg(not(feature = "mobile"))]
+    let mut proxy = {
+        install_app(&provider, &path, |_| {})
+            .await
+            .map_err(|_| "install")?;
+        InstallationProxyClient::connect(&provider)
+            .await
+            .map_err(|_| "lookup")?
+    };
     let apps = proxy
         .get_apps(None, Some(vec![primary.clone()]))
         .await
@@ -334,9 +356,20 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
 
 async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
     match field(&req, "op")? {
+        "logout" => {
+            *state = None;
+            Ok(json!(true))
+        }
+        #[cfg(feature = "mobile")]
+        "local" => {
+            let (_, info) = local_link(&req).await?;
+            Ok(json!(info.udid))
+        }
+        #[cfg(not(feature = "mobile"))]
         "devices" => Ok(json!(
             devices().await?.iter().map(|d| &d.udid).collect::<Vec<_>>()
         )),
+        #[cfg(not(feature = "mobile"))]
         "probe" => {
             connected(field(&req, "device")?).await?;
             Ok(json!(true))
@@ -366,7 +399,12 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             if req["op"] == "install" {
                 return install(login, &team, &req).await;
             }
+            #[cfg(not(feature = "mobile"))]
             connected(field(&req, "device")?).await?;
+            #[cfg(feature = "mobile")]
+            if local_link(&req).await?.1.udid != field(&req, "device")? {
+                return Err("device");
+            }
             let certs = login
                 .session
                 .list_ios_certs(&team)
@@ -383,6 +421,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
     }
 }
 
+#[cfg(not(feature = "mobile"))]
 #[tokio::main]
 async fn main() {
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -409,6 +448,7 @@ async fn main() {
     }
 }
 
+#[cfg(not(feature = "mobile"))]
 #[test]
 #[ignore = "Requires a disposable copy of the Actions build in LUNA_TEST_APP"]
 fn offline_macho() {
