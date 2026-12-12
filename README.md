@@ -1,10 +1,10 @@
 # LunaStore
 
-Application SwiftUI en français et en anglais, pour iPhone ARM64 sous iOS 26. Le catalogue fonctionne sur l’iPhone. Pour signer et installer, utilisez le compagnon Windows avec l’iPhone en USB ou, au choix, le compagnon Mac.
+Application SwiftUI en français et en anglais, pour iPhone ARM64 sous iOS 26. Le catalogue fonctionne sur l’iPhone. Le mode expérimental **Signer sur l’iPhone** permet de préparer et signer les apps sur l’iPhone après le jumelage initial sous Windows. La signature par ordinateur reste proposée en option.
 
 ## Démarrer avec Windows sans Mac personnel
 
-Ouvrez **Appareils Apple**, branchez l’iPhone, confirmez la confiance puis lancez **LunaStore-Companion.exe**. L’IPA est intégrée. Sélectionnez votre équipe, cliquez sur **Installer ou renouveler LunaStore**, puis affichez le QR code pour jumeler le PC depuis l’app. Consultez le [guide Windows](Docs/Windows.md) pour les prérequis, le service tiers Anisette, le dépannage et la compilation. Le compagnon Windows est expérimental.
+Ouvrez **Appareils Apple**, branchez l’iPhone, confirmez la confiance puis lancez **LunaStore-Companion.exe**. L’IPA est intégrée. Sélectionnez votre équipe, cliquez sur **Installer ou renouveler LunaStore**, ouvrez l’app, puis cliquez sur **Préparer l’iPhone**. Activez le Wi-Fi et LocalDevVPN, ouvrez **Réglages › Signer sur l’iPhone › Utiliser le jumelage USB** puis connectez votre compte sur l’iPhone. Le mode local n’utilise pas le QR code. Une fois le jumelage confirmé, le PC peut être éteint. Consultez le [guide Windows](Docs/Windows.md) pour les prérequis, le service tiers Anisette, le dépannage et la compilation. Le compagnon Windows est expérimental.
 
 **État de validation** — La cible ARM64 et le compagnon Seed compilent sur GitHub Actions avec Xcode 26.6. L’interface a été lancée sur le simulateur iPhone 17 Pro. La signature de développement et l’installation sur iPhone physique restent à vérifier. [Analyse des références et limites](Docs/Faisabilite.md) · [Résultats et plan de validation](Docs/Validation.md).
 
@@ -42,7 +42,7 @@ Sur l’iPhone, ouvrez Réglages › Compte Apple et ordinateur. Collez le code 
 
 Le jumelage USB de confiance est géré par macOS. Le code HTTPS relie LunaStore au compagnon. L’iPhone communique avec le Mac sur le réseau local même lorsqu’il est branché. Commencez en USB. Pour essayer sans câble, configurez la connexion réseau de l’appareil dans Xcode et vérifiez que `xcrun devicectl device info details --device "$IPHONE_UDID"` fonctionne après débranchement.
 
-## 3. Installer et renouveler
+## 3. Installer et renouveler en mode ordinateur
 
 - Dans **Sources**, contrôlez l’éditeur et l’URL. Les flux Sona et Drivecord sont chargés au premier démarrage après l’accueil. Les sources personnalisées doivent utiliser HTTPS. Tirez pour synchroniser ou utilisez le bouton individuel. Le dernier catalogue lisible est conservé en cas de panne. Balayez une source vers la gauche pour la retirer.
 - Dans **Découvrir**, choisissez Obtenir. Pour une archive locale, choisissez **Mes apps › Importer un IPA**. Sélectionnez exclusivement des logiciels dont vous avez le droit d’installer et de signer une copie. Le fichier est copié, haché et inspecté, puis envoyé à l’ordinateur jumelé pour analyse et extraction.

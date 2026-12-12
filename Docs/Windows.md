@@ -1,6 +1,8 @@
 # LunaStore sur Windows
 
-Cette version expérimentale utilise un PC Windows x64, un câble USB de données et un iPhone ARM64 sous iOS 26. Aucun Mac personnel, Xcode, VPN ou abonnement à un service de signature n’est nécessaire. GitHub Actions compile l’app iOS sur une machine macOS distante. La signature pour l’iPhone s’effectue sur le PC. Sans ordinateur, le catalogue reste consultable.
+Le mode **Signer sur l’iPhone** est expérimental. Il embarque le moteur de signature et d’installation dans LunaStore. Seule la mise en route nécessite un PC Windows x64, un câble USB de données et un iPhone ARM64 sous iOS 26. Les installations suivantes utilisent le Wi-Fi et LocalDevVPN. Pas de deuxième store à installer. L’IPA est compilée sur GitHub Actions. Les essais sur appareil physique restent à faire.
+
+Vérifiez d’abord que vous disposez de [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN#download). Son auteur signale son retrait de l’App Store et indique que les anciens utilisateurs peuvent le retélécharger dans leurs achats. Sa disponibilité peut donc limiter la mise en route. La version Windows du compagnon reste utilisable sans VPN en mode ordinateur.
 
 ## Première installation
 
@@ -10,7 +12,24 @@ Cette version expérimentale utilise un PC Windows x64, un câble USB de donnée
 4. Sélectionnez votre équipe, puis **Installer ou renouveler LunaStore**. Confirmez le bon iPhone. Cette opération peut enregistrer l’appareil, demander un certificat de développement et utiliser un App ID. Aucune révocation automatique. Le compagnon vérifie ensuite l’identifiant et la version sur l’iPhone.
 5. Si iOS le demande, activez **Réglages › Confidentialité et sécurité › Mode développeur**, redémarrez et confirmez. Si nécessaire, approuvez le développeur dans **Réglages › Général › VPN et gestion de l’appareil**. Ouvrez LunaStore.
 
-## Jumeler et renouveler
+## Passer sur l’iPhone et éteindre le PC
+
+1. Sur le PC, laissez la même équipe sélectionnée. Ouvrez LunaStore sur l’iPhone, gardez-le déverrouillé et cliquez sur **Préparer l’iPhone** dans le compagnon. Confirmez le transfert. Le QR concerne uniquement le mode ordinateur.
+2. Connectez le Wi-Fi et activez LocalDevVPN sur l’iPhone. Autorisez le réseau local. L’adresse de l’appareil dans le VPN doit être `10.7.0.1`. Le port RemotePairing proposé est `49152`. Si le port a changé, utilisez le port attribué à votre appareil dans les réglages de LunaStore.
+3. Dans **LunaStore › Réglages › Signer sur l’iPhone**, activez le mode puis touchez **Utiliser le jumelage USB**. L’app vérifie l’identité de l’iPhone via un tunnel RemotePairing et lit l’identifiant avec le service Lockdown. Comparez les six derniers caractères. Après succès, elle enregistre la clé dans le trousseau de cet appareil et retire le fichier temporaire. Si le transfert est indisponible, vous pouvez importer votre propre fichier RemotePairing exporté par [iLoader](https://github.com/nab138/iloader). Un ancien fichier Lockdown seul ne suffit pas. Ne publiez jamais ce fichier, ne l’envoyez pas à un tiers et supprimez les copies exportées après import.
+4. Sur l’iPhone, lisez la notice Anisette, connectez le même compte Apple et effectuez le deuxième facteur. Choisissez la même équipe. Une équipe différente peut produire une autre identité d’app et rendre impossible le renouvellement de LunaStore. Une clé de signature propre à l’iPhone peut consommer un certificat supplémentaire. Le logiciel ne révoque aucun certificat automatiquement.
+5. Une fois le jumelage vérifié et l’équipe choisie, fermez le compagnon, débranchez l’iPhone et éteignez le PC. Dans **Découvrir** ou **Mes apps › Importer un IPA**, sélectionnez une app autorisée et vérifiez le résumé. Après validation, LunaStore demande les profils à Apple, signe le paquet, le transfère via AFC, puis vérifie l’identifiant et le numéro de build auprès du service d’installation. L’IPA reste sur l’iPhone en mode local.
+6. **Mes apps › Renouveler LunaStore** utilise la copie originale ajoutée pendant l’installation par le compagnon Windows de cette version. Le bouton n’apparaît pas si l’app a été installée sans cette copie. iOS peut arrêter LunaStore pendant son remplacement. Relancez-la et vérifiez son ouverture. Renouvelez avant expiration. Tant que vous avez accès au PC, faites un premier essai sans câble.
+
+### Pour les renouvellements suivants
+
+Gardez le Wi-Fi, Internet et le VPN local disponibles. Après un redémarrage de LunaStore, touchez **Vérifier le jumelage**, puis reconnectez votre compte Apple. Le mot de passe n’est pas mémorisé. La session active est nécessaire pour les renouvellements. iOS peut interrompre ou reporter les tâches d’arrière-plan. Privilégiez un renouvellement manuel avant expiration. Les données de jumelage, les clés de développement et les données persistantes Anisette utilisent le trousseau. **Oublier le jumelage de l’iPhone** retire la copie de jumelage et termine la session, sans révoquer le certificat Apple.
+
+Si l’app est déjà expirée, utilisez **Installer ou renouveler LunaStore** sur le PC avec la même équipe. Si le jumelage devient invalide, recommencez **Préparer l’iPhone**. Une mise à jour iOS peut modifier le port, invalider une association ou rendre les services indisponibles. Le test TCP seul ne valide pas le jumelage. Les apps nécessitant des droits spéciaux peuvent ne pas fonctionner.
+
+## Autre possibilité avec l’ordinateur connecté
+
+Désactivez **Signer sur l’iPhone** dans Réglages pour utiliser le mode compagnon. Aucun basculement automatique ni envoi de l’IPA à un ordinateur en cas d’échec du mode iPhone.
 
 - Sur le PC, sélectionnez l’adresse IPv4 du réseau partagé avec l’iPhone. Cliquez sur **Afficher le QR code**. Si le pare-feu demande un accès, limitez-le au réseau privé de confiance. Aucune redirection de port sur la box.
 - Sur l’iPhone, ouvrez **LunaStore › Réglages › Compte Apple et ordinateur › Scanner le QR code**. Autorisez la caméra et le réseau local. Vérifiez l’adresse, puis touchez **Vérifier et enregistrer**. Le code texte complet sous le QR est une autre possibilité. Contrôlez l’équipe et l’iPhone.
@@ -32,4 +51,4 @@ Pour un utilisateur de l’exécutable, cette section est facultative. Pour les 
 
 En local, récupérer l’artefact **LunaStore-unsigned**, placer son fichier dans `build/LunaStore.ipa` et utiliser Python 3.11 x64 avec Tcl/Tk, Rust stable MSVC, les outils de build Visual Studio pour C++ et le SDK Windows. Depuis la racine du dépôt sous PowerShell, exécuter `./Companion/build_windows.ps1`. Les fichiers se trouvent dans `build/Windows`. Le diagnostic intégré ne se connecte pas à Apple.
 
-Le transport USB utilise [idevice](https://github.com/jkcoxson/idevice). La signature utilise [apple-codesign-quick](https://github.com/Dadoum/apple-crates) 0.1.0 sous [LGPL 2.1 ou ultérieure](LGPL-2.1.txt). Les sources de cette bibliothèque, du moteur et les notices sont dans Licences-et-sources.zip. Pour modifier et rééditer les liens, placer la bibliothèque à côté de Companion, ajouter `[patch.crates-io]` puis `apple-codesign-quick = { path = "../../apple-codesign-quick-0.1.0" }` à Companion/windows/Cargo.toml. Régénérer le verrou avec `cargo update --manifest-path Companion/windows/Cargo.toml -p apple-codesign-quick`, puis relancer le script dans le dépôt.
+Le moteur iOS est compilé avec Rust pour aarch64-apple-ios par Tools/build-ipa.sh. Le simulateur est réservé à l’interface et ne charge pas ce moteur. Pour une compilation manuelle avec le moteur, utiliser ce script avec Xcode 26, Python 3 et rustup sur un hôte macOS ou lancer le workflow iOS. Le transport USB et RemotePairing utilisent [idevice](https://github.com/jkcoxson/idevice). La signature utilise [apple-codesign-quick](https://github.com/Dadoum/apple-crates) 0.1.0 sous [LGPL 2.1 ou ultérieure](LGPL-2.1.txt). Les sources de cette bibliothèque, du moteur et les notices sont dans Licences-et-sources.zip. Pour modifier et rééditer les liens, placer la bibliothèque à côté de Companion, ajouter `[patch.crates-io]` puis `apple-codesign-quick = { path = "../../apple-codesign-quick-0.1.0" }` à Companion/windows/Cargo.toml. Régénérer le verrou avec `cargo update --manifest-path Companion/windows/Cargo.toml -p apple-codesign-quick`, puis relancer le script dans le dépôt.

@@ -2,6 +2,14 @@
 
 ## Résultats au 12 décembre 2026
 
+### Signature sur l’iPhone
+
+Le commit `5674ff5` a produit [l’IPA avec le moteur ARM64 intégré](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49035185900). Son SHA-256 est `9773447dec63b6f24c52d8c88ae35bbe511a093ca0d3d106f42392702e1ffae9`. L’exécutable Mach-O fait 15 469 368 octets. Les contrôles portent sur l’architecture, la présence du moteur de signature, de RemotePairing et des traductions françaises dans l’archive. La compilation utilise le SDK iPhoneOS 26.5. Le test Rust appelle le moteur sans réseau pour vérifier le refus d’une clé de jumelage invalide. Les six tests Windows passent avec cette IPA, dont le contrôle de la copie de renouvellement dans les ressources signées en mode ad hoc.
+
+Il reste à valider sur matériel la chaîne complète. Dans un premier temps, installer LunaStore depuis Windows et transmettre le jumelage USB. Sur l’iPhone, utiliser LocalDevVPN, vérifier l’identité retournée par Lockdown et se connecter avec le même compte. Débrancher le câble et arrêter le PC. Installer une petite IPA de test dont on possède le code, la lancer, la renouveler puis confronter le reçu au nouveau profil. Vérifier également le refus du mauvais fichier de jumelage, l’absence du VPN, l’expiration de session et la relance de LunaStore après son propre remplacement. Aucun de ces essais physiques ne peut être déduit du succès de la compilation.
+
+### Version précédente avec compagnon Windows
+
 Le commit `e9c439e` a produit [l’IPA avec jumelage Windows](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49032162564). SHA-256 `4229940e3a0ab8678968e6941908f6e52452ecc6ad4849818b7341d70e1bb0a5`. Sur PC, les six tests spécifiques au compagnon Windows ont réussi. Ils couvrent le serveur HTTPS sur boucle locale, DPAPI, les noms de fichiers, la substitution d’IPA, le rejet d’un binaire invalide et la signature ad hoc d’une copie ARM64 par le moteur Rust. Le diagnostic de l’exécutable vérifie l’empreinte de l’IPA intégrée, le QR et DPAPI. Aucun compte Apple utilisé, aucun iPhone détecté pendant cette vérification.
 
 ### Version précédente et captures

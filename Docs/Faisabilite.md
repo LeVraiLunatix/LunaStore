@@ -1,5 +1,13 @@
 # Décisions d’architecture du 12 décembre 2026
 
+## Mode iPhone
+
+Le binaire ARM64 relie Swift au moteur Rust par un canal interne au processus. L’app vérifie le jumelage sur l’adresse du VPN local, établit un tunnel RemotePairing, puis utilise Remote Service Discovery pour Lockdown, AFC et Installation Proxy. L’accès aux services est indépendant de la signature auprès d’Apple. La vérification du port seul ne suffit pas. La clé de jumelage est distincte du QR de connexion à un ordinateur. Le compte Apple et le certificat de développement de l’iPhone sont indépendants de la session sur Windows.
+
+Le [guide de mise en route](Windows.md) précise les prérequis, les dépendances, les données confiées au fournisseur Anisette, le renouvellement avant expiration et les situations exigeant un retour au PC. L’architecture utilise [idevice](https://github.com/jkcoxson/idevice) et [isideload](https://github.com/nab138/isideload). Les documents [SideStore](https://docs.sidestore.io/docs/installation/prerequisites.html) et [AltStore Classic](https://faq.altstore.io/altstore-classic/altserver) décrivent des prérequis différents. Aucun des deux stores n’est nécessaire au fonctionnement du moteur LunaStore.
+
+## Mode ordinateur
+
 Le [compagnon Windows](Windows.md) permet la première installation, le jumelage HTTPS par QR et le renouvellement USB sans Mac personnel. La signature et les profils passent par isideload et apple-codesign-quick, le transfert et la vérification par idevice. Le service tiers Anisette est annoncé avant connexion. La validation sur appareil physique reste à faire. Le tableau suivant détaille le chemin Mac historique.
 
 | Fonction | Exécutant et limites |
