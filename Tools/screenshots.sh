@@ -24,7 +24,6 @@ app="$derived/Build/Products/Debug-iphonesimulator/LunaStore.app"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 xcrun simctl install "$device" "$app"
 data="$(xcrun simctl get_app_container "$device" "$bundle" data)"
-xcrun simctl status_bar "$device" override --time '9:41' --batteryState charged --batteryLevel 100 || true
 capture() {
   local name="$1" tab="$2" mode="$3" onboarded="YES"
   if [[ "$tab" == "welcome" ]]; then onboarded="NO"; fi

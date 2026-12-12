@@ -30,7 +30,10 @@ struct SourcesView: View {
                             Label(issue, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                         }
                         HStack {
-                            if let date = source.updated { Text(date, style: .relative).font(.caption).foregroundStyle(.secondary) }
+                            if let date = source.updated {
+                                Text(date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                             Spacer()
                             if store.syncing.contains(source.origin) { ProgressView() }
                             else {

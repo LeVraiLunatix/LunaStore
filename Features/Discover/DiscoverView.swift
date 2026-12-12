@@ -32,19 +32,21 @@ struct DiscoverView: View {
                         store.sources.contains { $0.origin == item.origin && $0.feed?.featured.contains(item.bundle) == true }
                     }) ?? items.first {
                         NavigationLink { ListingDetail(item: lead) } label: {
-                            VStack(alignment: .leading, spacing: 18) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    Label("Spotlight", systemImage: "sparkles")
-                                        .font(.subheadline.bold()).foregroundStyle(Color.lunar)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        Label("Spotlight", systemImage: "sparkles")
+                                            .font(.subheadline.bold()).foregroundStyle(Color.lunar)
+                                        Text(lead.name).font(.largeTitle.bold())
+                                    }
                                     Spacer()
                                     Icon(url: lead.icon, size: 78)
                                 }
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(lead.name).font(.largeTitle.bold())
-                                    Text(lead.summary).lineLimit(3).foregroundStyle(.secondary)
-                                }
+                                Text(lead.summary).lineLimit(3).foregroundStyle(.secondary)
                                 HStack {
-                                    Text(lead.source)
+                                    if lead.source == lead.name {
+                                        Text(lead.latest.version)
+                                    } else { Text(lead.source) }
                                     Spacer()
                                     Image(systemName: "arrow.up.right")
                                 }.font(.caption.bold())
@@ -61,7 +63,9 @@ struct DiscoverView: View {
                                 Button("All") { category = nil }.buttonStyle(.bordered)
                                     .tint(category == nil ? Color.lunar : .secondary)
                                 ForEach(categories, id: \.self) { value in
-                                    Button(value.capitalized) { category = value }.buttonStyle(.bordered)
+                                    Button(value == "utilities" ? String(localized: "Utilities") : value.capitalized) {
+                                        category = value
+                                    }.buttonStyle(.bordered)
                                         .tint(category == value ? Color.lunar : .secondary)
                                 }
                             }.buttonBorderShape(.capsule)
