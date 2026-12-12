@@ -1,0 +1,79 @@
+import SwiftUI
+import SwiftData
+
+@main @MainActor
+struct LunaStoreApp: App {
+    private let store: Store?
+    private let failure: String?
+    @AppStorage("appearance") private var appearance = "system"
+    @Environment(\.scenePhase) private var phase
+
+    init() {
+        do {
+            store = try Store()
+            failure = nil
+        } catch {
+            store = nil
+            failure = error.localizedDescription
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            if let store {
+                Home()
+                    .environment(store)
+                    .modelContainer(store.container)
+                    .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
+                    .tint(.lunar)
+                    .onChange(of: phase) { _, value in
+                        if value == .active { store.vpn.detect() }
+                        if value == .background { store.schedule() }
+                    }
+            } else {
+                ContentUnavailableView("Storage unavailable", systemImage: "externaldrive.badge.exclamationmark",
+                                       description: Text(failure ?? "SwiftData"))
+            }
+        }
+        .backgroundTask(.appRefresh(Scheduler.id)) { [store] in
+            await store?.background()
+        }
+    }
+}
+
+struct Home: View {
+    @Environment(Store.self) private var store
+    @AppStorage("onboarded") private var onboarded = false
+
+    var body: some View {
+        @Bindable var model = store
+        TabView(selection: $model.selected) {
+            Tab("Discover", systemImage: "moon.stars", value: 0) { DiscoverView() }
+            Tab("Sources", systemImage: "square.stack.3d.up", value: 1) { SourcesView() }
+            Tab("My Apps", systemImage: "square.grid.2x2", value: 2) { MyAppsView() }
+            Tab("Activity", systemImage: "waveform.path.ecg", value: 3) { ActivityView() }
+            Tab("Settings", systemImage: "gearshape", value: 4) { SettingsView() }
+        }
+        .sensoryFeedback(.selection, trigger: store.selected)
+        .sheet(item: $model.review) { item in
+            ReviewView(approval: item).interactiveDismissDisabled()
+        }
+        .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
+            OnboardingView().interactiveDismissDisabled().storeErrors()
+        }
+        .storeErrors(enabled: onboarded)
+        .task(id: onboarded) {
+            guard onboarded else { return }
+            for event in store.events where event.pending != nil {
+                await store.recover(event, silent: true)
+            }
+            await store.sync(staleOnly: true)
+            #if targetEnvironment(simulator)
+            if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"], tab == String(store.selected) {
+                let ready = URL.temporaryDirectory.appending(path: "tab-\(store.selected).ready")
+                try? String(store.listings.count).write(to: ready, atomically: true, encoding: .utf8)
+            }
+            #endif
+        }
+    }
+}

@@ -1,0 +1,176 @@
+import SwiftData
+import SwiftUI
+import OSLog
+import UserNotifications
+
+@Observable @MainActor
+final class Store {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    var sources: [Repository] = []
+    var apps: [Tracked] = []
+    var events: [Event] = []
+    var active: Event?
+    var stage = ""
+    var fraction: Double?
+    var error: String?
+    var selected = 0
+    var syncing = Set<String>()
+    var paired: Status?
+    var checking = false
+    var review: Approval?
+    var waiting = [String]()
+    var draining = false
+    var retry = false
+    let vpn = LocalDevVPNManager()
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LunaStore", category: "Store")
+    var busy: Bool { active != nil || draining }
+    var listings: [Listing] { sources.flatMap { $0.feed?.apps ?? [] } }
+
+    init() throws {
+        #if targetEnvironment(simulator)
+        if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"].flatMap(Int.init),
+           (0...4).contains(tab) {
+            selected = tab
+        }
+        #endif
+        container = try ModelContainer(for: Repository.self, Tracked.self, Event.self)
+        sources = try context.fetch(FetchDescriptor<Repository>(sortBy: [SortDescriptor(\.origin)]))
+        apps = try context.fetch(FetchDescriptor<Tracked>(sortBy: [SortDescriptor(\.expiry)]))
+        events = try context.fetch(FetchDescriptor<Event>(sortBy: [SortDescriptor(\.started, order: .reverse)]))
+        for event in events where event.outcome == "running" {
+            event.outcome = "interrupted"
+        }
+        if !UserDefaults.standard.bool(forKey: "seeded") {
+            for origin in Catalog.defaults where !sources.contains(where: { $0.origin == origin }) {
+                let item = Repository(origin)
+                context.insert(item)
+                sources.append(item)
+            }
+            try context.save()
+            UserDefaults.standard.set(true, forKey: "seeded")
+        }
+        try context.save()
+    }
+
+    func report(_ failure: Error) {
+        error = Self.message(failure)
+        logger.error("Operation failed: \(String(describing: failure), privacy: .private)")
+    }
+
+    static func message(_ failure: Error) -> String {
+        if let known = failure as? StoreError { return known.localizedDescription }
+        let ns = failure as NSError
+        return "\(ns.domain) · \(ns.code) · \(ns.localizedDescription)"
+    }
+
+    func save() {
+        do { try context.save() } catch { report(error) }
+    }
+
+    func add(_ input: String) async {
+        do {
+            let origin = try Catalog.secure(input.trimmingCharacters(in: .whitespacesAndNewlines)).absoluteString
+            try check(!sources.contains { $0.origin == origin }, String(localized: "Source already added"))
+            let item = Repository(origin)
+            context.insert(item)
+            sources.append(item)
+            save()
+            await sync(item)
+        } catch { report(error) }
+    }
+
+    func sync(_ one: Repository? = nil, staleOnly: Bool = false) async {
+        for source in one.map({ [$0] }) ?? sources {
+            let origin = source.origin
+            if staleOnly, let updated = source.updated, updated.timeIntervalSinceNow > -21600 { continue }
+            guard syncing.insert(origin).inserted else { continue }
+            defer { syncing.remove(origin) }
+            do {
+                let feed = try await PublicNetwork.catalog(origin)
+                source.payload = try JSONEncoder().encode(feed)
+                source.cached = feed
+                source.updated = .now
+                source.issue = nil
+            } catch {
+                source.issue = Self.message(error)
+            }
+            save()
+        }
+    }
+
+    func remove(_ source: Repository) {
+        guard !syncing.contains(source.origin) else { return }
+        sources.removeAll { $0 === source }
+        context.delete(source)
+        save()
+    }
+
+    func listing(_ app: Tracked) -> Listing? {
+        guard let origin = app.record?.origin else { return nil }
+        return listings.first { $0.bundle == app.bundle && $0.origin == origin }
+    }
+
+    func update(_ app: Tracked) -> Listing? {
+        guard let record = app.record, let item = listing(app),
+              item.latest.newer(than: record.version, build: record.build) else { return nil }
+        return item
+    }
+
+    func pair(_ code: String = "") async {
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
+        do {
+            let pairing = try code.isEmpty ? Keychain.load() : Pairing(code)
+            let status: Status = try await Bridge(pair: pairing).call("status")
+            if !code.isEmpty { try Keychain.save(code) }
+            paired = status
+        } catch {
+            paired = nil
+            report(error)
+        }
+    }
+
+    func forget(_ app: Tracked) {
+        guard !busy else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [app.bundle])
+        apps.removeAll { $0 === app }
+        context.delete(app)
+        save()
+        schedule()
+    }
+
+    func prune() async {
+        guard !busy else { return }
+        let keep = Set(apps.map(\.fileName) + events.compactMap { $0.review?.fileName })
+        do { try await ArchiveVault.shared.prune(keeping: keep) } catch { report(error) }
+    }
+
+    func notifications(_ enable: Bool) async {
+        do {
+            if enable { try await Reminders.authorize() }
+            UserDefaults.standard.set(enable, forKey: "alerts")
+            if !enable { UNUserNotificationCenter.current().removeAllPendingNotificationRequests() }
+            else {
+                for app in apps {
+                    try await Reminders.set(id: app.bundle, name: app.record?.name ?? app.bundle, expiry: app.expiry)
+                }
+            }
+        } catch { report(error) }
+    }
+
+    func schedule() {
+        do { try Scheduler.update(apps.map(\.expiry), retry: retry || events.contains { $0.pending != nil }) }
+        catch { report(error) }
+    }
+
+    func export() throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "LunaStore-\(UUID().uuidString).txt")
+        let lines = events.map {
+            "\($0.started.ISO8601Format()) \($0.action) \($0.stages.joined(separator: " → ")) \($0.outcome)"
+        }
+        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+}

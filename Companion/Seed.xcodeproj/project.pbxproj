@@ -1,0 +1,151 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		15DEBE79BC2F224C55E6B067 = {
+			isa = PBXFileReference;
+			path = "main.c";
+			lastKnownFileType = "sourcecode.c.c";
+			sourceTree = "<group>";
+		};
+		FFDC4C92955D5FFEB3B78D97 = {
+			isa = PBXBuildFile;
+			fileRef = 15DEBE79BC2F224C55E6B067;
+		};
+		41E52C3DF14C6E0ECD071BF1 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "Seed.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		2EA64E5A16A252668D740FA2 = {
+			isa = PBXGroup;
+			children = (41E52C3DF14C6E0ECD071BF1);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		0587C99C07075690498C1D59 = {
+			isa = PBXGroup;
+			children = (15DEBE79BC2F224C55E6B067, 2EA64E5A16A252668D740FA2);
+			sourceTree = "<group>";
+		};
+		CD27D94CE7CBDB345DBD5911 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (FFDC4C92955D5FFEB3B78D97);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EBCACC586F8CE8AF3F39E422 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EB60CBB6EA3F381AFA8C79EA = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8F082D7666E914C437F7C0C8 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = Seed;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.lunastore.seed";
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = 1;
+			};
+			name = Debug;
+		};
+		081770FEF8B2B5D575EE2B23 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = Seed;
+				PRODUCT_BUNDLE_IDENTIFIER = "app.lunastore.seed";
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = "1.0";
+				CURRENT_PROJECT_VERSION = 1;
+			};
+			name = Release;
+		};
+		17C4441BF69F56795E21E2C1 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (8F082D7666E914C437F7C0C8, 081770FEF8B2B5D575EE2B23);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E6C99B6AB84E50C1136B0FBF = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 17C4441BF69F56795E21E2C1;
+			buildPhases = (CD27D94CE7CBDB345DBD5911, EBCACC586F8CE8AF3F39E422, EB60CBB6EA3F381AFA8C79EA);
+			buildRules = ();
+			dependencies = ();
+			name = Seed;
+			packageProductDependencies = ();
+			productName = Seed;
+			productReference = 41E52C3DF14C6E0ECD071BF1;
+			productType = "com.apple.product-type.application";
+		};
+		0E7A330F9BF0B28D74681672 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_VERSION = "6.0";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			};
+			name = Debug;
+		};
+		19B9627ECB5C1CD5D5C0B8EF = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_VERSION = "6.0";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			};
+			name = Release;
+		};
+		CFE1FB401EF04D9E7CB84776 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (0E7A330F9BF0B28D74681672, 19B9627ECB5C1CD5D5C0B8EF);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C29747E607A870579D7476B8 = {
+			isa = PBXProject;
+			buildConfigurationList = CFE1FB401EF04D9E7CB84776;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			knownRegions = (en, fr, Base);
+			mainGroup = 0587C99C07075690498C1D59;
+			projectDirPath = "";
+			productRefGroup = 2EA64E5A16A252668D740FA2;
+			projectRoot = "";
+			packageReferences = ();
+			targets = (E6C99B6AB84E50C1136B0FBF);
+			attributes = {
+				LastUpgradeCheck = 2600;
+				BuildIndependentTargetsInParallel = YES;
+			};
+		};
+	};
+	rootObject = C29747E607A870579D7476B8;
+}
