@@ -2,7 +2,13 @@
 
 Application SwiftUI en français et en anglais, pour iPhone ARM64 sous iOS 26. Le catalogue fonctionne sur l’iPhone. Pour signer et installer une app, cette version utilise votre Mac, Xcode et un iPhone jumelé.
 
-**État de validation** — Le cœur Swift et le compagnon ont été testés sur Linux et Windows. La compilation de la cible iOS, les commandes Apple et l’installation sur appareil restent à valider sur macOS. Aucun binaire signé n’est fourni. [Analyse des références et limites](Docs/Faisabilite.md) · [Plan de validation](Docs/Validation.md).
+**État de validation** — La cible ARM64 et le compagnon Seed compilent sur GitHub Actions avec Xcode 26.6. L’interface a été lancée sur le simulateur iPhone 17 Pro. La signature de développement et l’installation sur iPhone physique restent à vérifier. [Analyse des références et limites](Docs/Faisabilite.md) · [Résultats et plan de validation](Docs/Validation.md).
+
+## Récupérer la compilation et les captures
+
+Sur GitHub, ouvrez [Actions › iOS](https://github.com/LeVraiLunatix/LunaStore/actions/workflows/ios.yml), choisissez la dernière exécution réussie et téléchargez l’artefact **LunaStore-unsigned**. Décompressez l’archive pour obtenir LunaStore.ipa. Ce fichier doit être signé et provisionné pour votre appareil. Pour garder votre propre identifiant et préparer le renouvellement, suivez les sections 1 et 4.
+
+Le workflow indépendant [iPhone screenshots](https://github.com/LeVraiLunatix/LunaStore/actions/workflows/screenshots.yml) produit l’artefact **LunaStore-iPhone**. Utilisez Run workflow pour régénérer les huit captures depuis la branche choisie. Pour comparer une compilation et ses captures, vérifiez que les deux exécutions utilisent le même commit. Le simulateur consulte les sources publiques, dont le contenu peut évoluer.
 
 ## 1. Installer LunaStore sur l’iPhone
 

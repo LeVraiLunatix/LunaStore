@@ -2,17 +2,23 @@
 
 ## Résultats au 12 décembre 2026
 
+Le commit `aded510` a produit [l’IPA](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49014542697) et [les huit captures](https://github.com/LeVraiLunatix/LunaStore/actions/runs/49014542593). Les deux horodatages du catalogue ont été contrôlés après relance du simulateur. L’empreinte SHA-256 de LunaStore.ipa est `d2c3712804ec6abf22d31fa387fc319a5f08477acfde12e554492d2fa0fb4214`.
+
 | Contrôle | Résultat et portée |
 |---|---|
 | Swift 6.2.3 sous Ubuntu/WSL | 7 tests XCTest réussis, dont lecture des deux dépôts publics et des IPA téléchargés. |
 | Python 3.11 sous Windows | 7 tests réussis, dont requêtes HTTPS réelles sur boucle locale avec certificat temporaire. |
-| App SwiftUI | Analyse syntaxique Swift de tous les fichiers réussie. Les API SwiftUI, SwiftData, Keychain, BackgroundTasks et Network exigent le SDK Apple pour leur compilation. |
-| Ressources Xcode | Décodage OpenStep des deux projets, contrôle des références de fichiers, des cibles des schémas XML, des catalogues JSON et du plist. 156 clés de localisation communes. Icône opaque de 1024 px contrôlée visuellement. |
-| Installation physique | Non exécutée. Aucun Xcode, certificat Apple, Mac jumelé ni iPhone fourni à la session. Le workflow macOS est livré sans exécution distante. |
+| Compilation GitHub Actions | Xcode 26.6, SDK iPhoneOS 26.5, minimum iOS 26.0. Archive IPA vérifiée avec exécutable Mach-O ARM64, ressources françaises et anglaises et sans profil de signature. Cible Seed compilée sans signature. |
+| Tests GitHub Actions | 7 tests du compagnon et 6 tests Swift réussis. Le 7ᵉ test Swift de lecture des IPA publics a été ignoré en CI faute de téléchargements locaux. Il a réussi sous WSL. |
+| Simulation | Lancement sur iPhone 17 Pro simulé, cinq onglets en français, écran d’accueil, modes clair et sombre. Mes apps et Activité sont vides en l’absence d’installations. |
+| Ressources Xcode | Décodage OpenStep des deux projets, contrôle des références de fichiers, des cibles des schémas XML, des catalogues JSON et du plist. Icône opaque de 1024 px contrôlée visuellement. |
+| Installation physique | Non exécutée. La signature avec un compte Apple, le jumelage et le renouvellement réel demandent un Mac configuré et un iPhone physique. |
 
 Les tests Swift couvrent aussi le format classique, des URL ou empreintes invalides, le format du code de jumelage, les délais de renouvellement et le refus des reçus incohérents. Les tests du compagnon couvrent traversée de répertoire, liens symboliques, collisions, lecture d’extensions, contrôle de l’équipe, remplacement de LunaStore, transport, intégrité, exclusion mutuelle, annulation et refus de déclarer une installation réussie après échec. Les appels aux utilitaires Apple sont remplacés dans les tests. La réécriture du plist et le reconditionnement de l’archive utilisent les vrais fichiers de test.
 
 ## Reproduire sur macOS
+
+Pour générer les captures, utilisez un Mac Apple Silicon équipé de Xcode 26 et d’au moins un simulateur iPhone iOS 26. La commande `bash Tools/screenshots.sh` place les PNG dans build/Screenshots. Le script démarre et configure un simulateur disponible et y lance l’app en français. Préférez un simulateur dédié aux tests. La sélection du premier onglet par la variable LUNA_TAB est compilée uniquement pour le simulateur.
 
 Avec Python 3.11+, Swift 6 et OpenSSL 3 sur le PATH, depuis la racine du dépôt, exécutez les commandes suivantes.
 
