@@ -30,7 +30,7 @@ struct SourcesView: View {
                             Label(issue, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                         }
                         HStack {
-                            if let date = source.updated {
+                            if let date = source.lastSync {
                                 Text(date.formatted(date: .abbreviated, time: .shortened))
                                     .font(.caption).foregroundStyle(.secondary)
                             }

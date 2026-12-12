@@ -41,7 +41,7 @@ capture() {
       xcrun simctl spawn "$device" log show --last 1m --predicate 'process == "LunaStore"' | tail -100
       exit 1
     fi
-    echo "$name · $(cat "$marker") items"
+    echo "$name · catalog size and sync timestamps: $(cat "$marker")"
   fi
   if [[ "$tab" == "welcome" ]]; then sleep 12; else sleep 5; fi
   xcrun simctl io "$device" screenshot "$out/$name.png"
@@ -49,6 +49,18 @@ capture() {
 capture 01-bienvenue welcome light
 capture 02-decouvrir 0 light
 capture 03-sources 1 light
+python3 - "$data/tmp" <<'PY'
+import pathlib, sys, time
+folder = pathlib.Path(sys.argv[1])
+def summary(index):
+    return list(map(int, (folder / f"tab-{index}.ready").read_text().split()))
+first, second = summary(0), summary(1)
+if first != second or len(second) != 3 or second[0] < 2:
+    sys.exit("The two source records did not survive relaunch")
+if not all(-60 <= time.time() - stamp < 900 for stamp in second[1:]):
+    sys.exit("Unexpected catalog sync timestamp after relaunch")
+print("Verified persisted source dates after relaunch")
+PY
 capture 04-mes-apps 2 light
 capture 05-activite 3 light
 capture 06-reglages 4 light

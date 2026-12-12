@@ -71,7 +71,9 @@ struct Home: View {
             #if targetEnvironment(simulator)
             if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"], tab == String(store.selected) {
                 let ready = URL.temporaryDirectory.appending(path: "tab-\(store.selected).ready")
-                try? String(store.listings.count).write(to: ready, atomically: true, encoding: .utf8)
+                let timestamps = store.sources.map { String(Int($0.lastSyncUnixSeconds)) }
+                let state = ([String(store.listings.count)] + timestamps).joined(separator: " ")
+                try? state.write(to: ready, atomically: true, encoding: .utf8)
             }
             #endif
         }

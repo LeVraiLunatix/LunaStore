@@ -6,7 +6,12 @@ final class Repository {
     @Attribute(.unique) var origin: String
     var payload: Data?
     var issue: String?
-    var updated: Date?
+    // Keep the persistent key distinct from Core Data's "isUpdated" state.
+    var lastSyncUnixSeconds: Double = 0
+    var lastSync: Date? {
+        guard lastSyncUnixSeconds > 0 else { return nil }
+        return Date(timeIntervalSince1970: lastSyncUnixSeconds)
+    }
     @Transient var cached: Feed? = nil
     var feed: Feed? {
         if let cached { return cached }

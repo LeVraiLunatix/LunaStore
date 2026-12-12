@@ -83,14 +83,14 @@ final class Store {
     func sync(_ one: Repository? = nil, staleOnly: Bool = false) async {
         for source in one.map({ [$0] }) ?? sources {
             let origin = source.origin
-            if staleOnly, let updated = source.updated, updated.timeIntervalSinceNow > -21600 { continue }
+            if staleOnly, let date = source.lastSync, (-21600.0...0.0).contains(date.timeIntervalSinceNow) { continue }
             guard syncing.insert(origin).inserted else { continue }
             defer { syncing.remove(origin) }
             do {
                 let feed = try await PublicNetwork.catalog(origin)
                 source.payload = try JSONEncoder().encode(feed)
                 source.cached = feed
-                source.updated = .now
+                source.lastSyncUnixSeconds = Date().timeIntervalSince1970
                 source.issue = nil
             } catch {
                 source.issue = Self.message(error)
