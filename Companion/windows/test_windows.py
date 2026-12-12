@@ -52,6 +52,7 @@ class Tests(unittest.TestCase):
     def test_offline_signing(self):
         app, plan = self.engine.prepare(IPA, self.root)
         self.engine.rewrite(app, plan)
+        self.assertEqual((app / "LunaSeed.ipa").read_bytes(), IPA.read_bytes())
         info = read_bundle(app)
         self.assertEqual(info["CFBundleIdentifier"], "ls.abcdefghij." + SELF)
         self.assertIn(info["CFBundleIdentifier"] + ".refresh", info["BGTaskSchedulerPermittedIdentifiers"])
@@ -59,6 +60,7 @@ class Tests(unittest.TestCase):
                        env=dict(os.environ, LUNA_TEST_APP=str(app.resolve())),
                        cwd=Path(__file__).resolve().parent, check=True)
         self.assertEqual(original_rights(app / "LunaStore"), [])
+        self.assertIn(b"LunaSeed.ipa", (app / "_CodeSignature/CodeResources").read_bytes())
 
     def test_bad_image(self):
         broken = self.root / "broken"

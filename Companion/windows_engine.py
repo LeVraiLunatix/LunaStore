@@ -210,12 +210,12 @@ class WindowsEngine(Engine):
                 info[key] = [v.replace(part["original"], part["target"], 1)
                              if v.startswith(part["original"] + ".") else v for v in info[key]]
             (folder / "Info.plist").write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
-
-    def install(self, app, plan, root, stage):
-        self.rewrite(app, plan)
         if plan[0]["original"] == SELF:
             import shutil
             shutil.copyfile(self.ipa, app / "LunaSeed.ipa")
+
+    def install(self, app, plan, root, stage):
+        self.rewrite(app, plan)
         return self.worker.call("install", device=self.device, team=self.team, path=str(app.resolve()),
                                 targets=[x["target"] for x in plan], stage=stage)
 

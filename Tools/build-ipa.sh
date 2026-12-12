@@ -19,8 +19,19 @@ xcodebuild -project LunaStore.xcodeproj -scheme LunaStore -configuration Release
     -destination 'generic/platform=iOS' -derivedDataPath "$root/Derived" \
     PRODUCT_BUNDLE_IDENTIFIER="$bundle" CODE_SIGNING_ALLOWED=NO \
     SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LUNA_MOBILE' \
-    OTHER_LDFLAGS="$(printf '%s' '$(inherited)') \"$library\" -framework SystemConfiguration -framework Security -framework CoreFoundation -framework Foundation -lc++ -lz -liconv" build
+    OTHER_LDFLAGS="\$(inherited) \"$library\" -framework SystemConfiguration -framework Security -framework CoreFoundation -framework Foundation -lc++ -lz -liconv" build
 ditto "$root/Derived/Build/Products/Release-iphoneos/LunaStore.app" "$stage/Payload/LunaStore.app"
 (cd "$stage" && /usr/bin/zip -qr LunaStore.ipa Payload)
 cp "$stage/LunaStore.ipa" "$root/LunaStore.ipa"
+python3 - "$root/LunaStore.ipa" <<'PY'
+import plistlib, struct, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    root = "Payload/LunaStore.app/"
+    executable = archive.read(root + "LunaStore")
+    assert struct.unpack_from("<II", executable) == (0xfeedfacf, 0x0100000c)
+    assert all(value in executable for value in (b"ani.iloader.app", b"LunaStore.Development", b"RemotePairing"))
+    fr = plistlib.loads(archive.read(root + "fr.lproj/Localizable.strings"))
+    assert fr["Discover"] == "Découvrir" and fr["Sign on iPhone"] == "Signer sur l’iPhone"
+    assert root + "LunaSeed.ipa" not in archive.namelist()
+PY
 shasum -a 256 "$root/LunaStore.ipa"

@@ -12,6 +12,8 @@ try {
     if ($LASTEXITCODE) { throw 'Python dependencies' }
     cargo build --manifest-path Companion/windows/Cargo.toml --release --locked
     if ($LASTEXITCODE) { throw 'Rust worker' }
+    cargo test --release --locked --lib --features mobile --manifest-path Companion/windows/Cargo.toml
+    if ($LASTEXITCODE) { throw 'On-device engine test' }
     $worker = (Resolve-Path 'Companion/windows/target/release/luna-worker.exe').Path
     & $python Companion/windows/test_windows.py -v
     if ($LASTEXITCODE) { throw 'Windows tests' }

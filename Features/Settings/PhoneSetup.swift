@@ -24,9 +24,12 @@ struct PhoneSetup: View {
             if signer.enabled {
                 VPNControls()
                 Section {
-                    TextField("RemotePairing port", text: $signer.port).keyboardType(.numberPad)
-                        .onChange(of: signer.port) { signer.device = "" }
-                    if received {
+                    LabeledContent("RemotePairing port") {
+                        TextField("49152", text: $signer.port).keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .onChange(of: signer.port) { signer.device = "" }
+                    }
+                    if received || !signer.hasKeys {
                         Button("Use pairing from USB", systemImage: "cable.connector") { verify(signer.received) }
                     }
                     Button("Import pairing file", systemImage: "doc.badge.plus") { importing = true }

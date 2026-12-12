@@ -130,6 +130,9 @@ final class DeviceSigner {
         device = ""
         let record: Data
         if let input {
+            if input == received && !FileManager.default.fileExists(atPath: input.path) {
+                throw StoreError.invalid(String(localized: "On Windows, choose Prepare iPhone. You can also import your own RemotePairing file. Never share it."))
+            }
             let scoped = input.startAccessingSecurityScopedResource()
             defer { if scoped { input.stopAccessingSecurityScopedResource() } }
             let info = try input.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
