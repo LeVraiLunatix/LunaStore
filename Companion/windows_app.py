@@ -188,7 +188,7 @@ class Desktop:
             if not devices:
                 self.phone.set("Aucun iPhone en USB")
             if not self.teams:
-                self.team.set("Compte déconnecté")
+                self.team.set("Déconnecté")
             if devices:
                 self.phone.current(0)
             self.message.set("Sélectionne ton iPhone puis connecte-toi." if devices and not self.teams

@@ -196,4 +196,4 @@
 "Could not read the team's certificates. Check your connection and sign in again." = "Could not read the team's certificates. Check your connection and sign in again.";
 "Unable to access the signing key in Keychain. Unlock the iPhone and retry." = "Unable to access the signing key in Keychain. Unlock the iPhone and retry.";
 "Certificate requested. Wait a few minutes and check the same team again." = "Certificate requested. Wait a few minutes and check the same team again.";
-"The development certificate or its chain could not be verified." = "The development certificate or its chain could not be verified."
+"The development certificate or its chain could not be verified." = "The development certificate or its chain could not be verified.";

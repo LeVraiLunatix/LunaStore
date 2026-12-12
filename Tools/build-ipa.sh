@@ -7,6 +7,7 @@ if ! [[ "$bundle" =~ ^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+\.lunastore$ ]]; then
     exit 2
 fi
 root="$PWD/build"
+plutil -lint Resources/*.lproj/*.strings
 rustup target add aarch64-apple-ios
 export IPHONEOS_DEPLOYMENT_TARGET=26.0
 cargo build --locked --release --lib --features mobile --manifest-path Companion/windows/Cargo.toml --target aarch64-apple-ios

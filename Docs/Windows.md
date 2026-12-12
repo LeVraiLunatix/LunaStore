@@ -12,6 +12,18 @@ Vérifiez d’abord que vous disposez de [LocalDevVPN](https://github.com/jkcoxs
 4. Sélectionnez votre équipe, puis **Installer ou renouveler LunaStore**. Confirmez le bon iPhone. Cette opération peut enregistrer l’appareil, demander un certificat de développement et utiliser un App ID. Aucune révocation automatique. Le compagnon vérifie ensuite l’identifiant et la version sur l’iPhone.
 5. Si iOS le demande, activez **Réglages › Confidentialité et sécurité › Mode développeur**, redémarrez et confirmez. Si nécessaire, approuvez le développeur dans **Réglages › Général › VPN et gestion de l’appareil**. Ouvrez LunaStore.
 
+## Si un certificat est indisponible
+
+Avec le compagnon 1.0.1, cliquez sur **Connexion**, choisissez l’équipe et ouvrez **Certificats**. Le diagnostic consulte Apple et compare les certificats à la clé LunaStore de ce compte dans le Gestionnaire d’identifiants. Il ne demande pas de nouveau certificat et ne lit pas les clés de Sideloadly. Le nom de machine affiché est indicatif. Une date dans le futur ne suffit pas pour garantir qu’un profil sera accepté.
+
+- **Clé compatible** indique qu’un certificat de cette équipe correspond à la clé locale. Relancez l’installation. LunaStore le réutilise même si Apple omet ou renomme la machine.
+- **Autre clé** indique que LunaStore ne peut pas utiliser ce certificat sur ce PC. Un certificat Sideloadly peut apparaître ainsi. Ce résultat seul ne confirme pas une limite.
+- **Apple 7460** pendant une demande indique que le quota de certificats est atteint. Pour conserver les installations existantes, utilisez une autre équipe autorisée ou un autre compte Apple personnel disposant d’une capacité suffisante. Utilisez ensuite la même équipe sur l’iPhone. Le PC et l’iPhone créent des clés distinctes. Si la limite survient sur l’iPhone, le mode ordinateur reste possible avec le certificat du PC.
+- **cert_pending** indique une demande acceptée dont le certificat n’est pas encore visible. Patientez quelques minutes, puis cliquez sur **Certificats**. **cert_list** et **cert_request** concernent la communication avec Apple. Vérifiez le réseau, la session, l’équipe et les accords du compte.
+- **cert_read**, **cert_key** et **cert_save** concernent le stockage local. Gardez le même utilisateur Windows et ne supprimez pas les clés existantes. **cert_chain** concerne la vérification de la chaîne de certification.
+
+Ne révoquez aucun certificat sur la seule base du premier message. [Apple précise que la révocation invalide les profils associés](https://developer.apple.com/help/account/certificates/revoke-a-certificate/). En cas de besoin, transmettez uniquement le code entre crochets et l’éventuel numéro Apple. Ne partagez ni clé, ni mot de passe, ni fichier de jumelage.
+
 ## Passer sur l’iPhone et éteindre le PC
 
 1. Sur le PC, laissez la même équipe sélectionnée. Ouvrez LunaStore sur l’iPhone, gardez-le déverrouillé et cliquez sur **Préparer l’iPhone** dans le compagnon. Confirmez le transfert. Le QR concerne uniquement le mode ordinateur.

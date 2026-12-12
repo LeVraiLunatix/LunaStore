@@ -1,5 +1,7 @@
 """Exercise the actual IPA without contacting Apple or altering an iPhone."""
 import hashlib
+import io
+from types import SimpleNamespace
 from contextlib import closing
 import http.client
 import json
@@ -14,7 +16,8 @@ import unittest
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from windows_engine import (IPA, SELF, WindowsEngine, Rejected, bridge, identity, private,
+from windows_app import certificate_report
+from windows_engine import (IPA, SELF, WindowsEngine, Rejected, CertificateError, Worker, bridge, identity, private,
                             original_rights, read_bundle, safe_name)
 
 
@@ -24,6 +27,41 @@ class Tests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.engine = WindowsEngine("ABCDEFGHIJ", "0"*24, None)
+
+    def test_certificate_report(self):
+        row = dict(machine="Sideloadly", active=True, matching=False, expiry=2_000_000_000)
+        info = dict(local=True, entries=[row])
+        report = certificate_report(info)
+        self.assertIn("autre clé", report)
+        self.assertNotIn("limite atteinte", report.lower())
+        self.assertIn("Sideloadly", report)
+        row.update(machine="", matching=True)
+        self.assertIn("Réessaie", certificate_report(info))
+        row["active"] = False
+        self.assertNotIn("Réessaie", certificate_report(info))
+        self.assertIn("illisibles", certificate_report(dict(local=False, entries=[dict(unreadable=True)])))
+
+    def test_certificate_errors_safe_and_scoped(self):
+        worker = Worker.__new__(Worker)
+        worker.lock = threading.Lock()
+        messages = [{"apple_code":1234}, {"error":"cert_request","raw":"PRIVATE"},
+                    {"error":"cert_read"}, {"error":"cert_quota"}]
+        worker.process = SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO(
+            "".join(json.dumps(message)+"\n" for message in messages)))
+        for expected in ["Apple 1234", "cert_read", "Apple 7460"]:
+            with self.assertRaises(CertificateError) as caught:
+                worker.call("certificates", team="ABCDEFGHIJ")
+            text = str(caught.exception)
+            self.assertIn(expected, text)
+            self.assertNotIn("PRIVATE", text)
+            if expected != "Apple 1234":
+                self.assertNotIn("1234", text)
+
+    def test_certificate_inspection_requires_login(self):
+        worker = Worker()
+        self.addCleanup(worker.close)
+        with self.assertRaisesRegex(Rejected, "Session Apple"):
+            worker.call("certificates", team="ABCDEFGHIJ")
 
     def test_identity(self):
         path = self.root / "vault"
