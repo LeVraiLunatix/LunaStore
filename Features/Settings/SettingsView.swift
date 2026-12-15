@@ -15,11 +15,24 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Signing") {
-                    NavigationLink { PhoneSetup() } label: { Label("Sign on iPhone", systemImage: "iphone") }
-                    NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
+                    NavigationLink { PhoneSetup() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(Color.lunar)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Apple Account").font(.headline)
+                                if store.signer.teams.isEmpty { Text("Sign in on iPhone").font(.subheadline) }
+                                else { Text(verbatim: store.signer.team).font(.subheadline).foregroundStyle(.secondary) }
+                            }
+                        }.padding(.vertical, 5)
+                    }
+                    if !store.signer.enabled {
+                        NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
+                    }
                     NavigationLink {
                         List {
-                            AccountInfo()
+                            if store.signer.enabled {
+                                NavigationLink("Check development certificates") { PhoneSetup() }
+                            } else { AccountInfo() }
                             ForEach(store.apps) { app in
                                 if let receipt = app.record?.receipt { Profiles(receipt: receipt) }
                             }

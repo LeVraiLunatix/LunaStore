@@ -19,6 +19,7 @@ final class Store {
     var paired: Status?
     var checking = false
     var review: Approval?
+    var showPhoneSetup = false
     var waiting = [String]()
     var draining = false
     var retry = false

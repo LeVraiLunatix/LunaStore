@@ -163,6 +163,9 @@
 "Invalid or expired RemotePairing file. Pair again over USB." = "Invalid or expired RemotePairing file. Pair again over USB.";
 "Check Wi-Fi, LocalDevVPN and the RemotePairing port." = "Check Wi-Fi, LocalDevVPN and the RemotePairing port.";
 "Check your Apple Account and sign in again." = "Check your Apple Account and sign in again.";
+"Apple locked this account. Stop retrying: each attempt extends the lock. Unlock it at iforgot.apple.com, wait a few minutes, then sign in once." = "Apple locked this account. Stop retrying: each attempt extends the lock. Unlock it at iforgot.apple.com, wait a few minutes, then sign in once.";
+"Apple is limiting sign-in attempts. Wait at least 30 minutes before trying again." = "Apple is limiting sign-in attempts. Wait at least 30 minutes before trying again.";
+"Apple rejected the Apple Account or password. Check them at account.apple.com before trying again, without repeating." = "Apple rejected the Apple Account or password. Check them at account.apple.com before trying again, without repeating.";
 "Development certificate unavailable. No certificates were revoked." = "Development certificate unavailable. No certificates were revoked.";
 "Set up iPhone signing in Settings first." = "Set up iPhone signing in Settings first.";
 "Sign on iPhone" = "Sign on iPhone";

@@ -110,6 +110,33 @@ fn second_factor(params: TwoFactorCallbackParams) -> Answer {
     Answer::Abort
 }
 
+// Apple's reason is dropped here on purpose: only a coarse code leaves the worker.
+// "locked" must make the UI stop retrying, each extra attempt keeps the account locked.
+// shortcut: matched on text and GrandSlam codes seen in the wild, unverified against Apple; extend when a new wording shows up.
+fn auth_code(chain: &str) -> &'static str {
+    let c = chain.to_ascii_lowercase();
+    if ["-20209", "locked", "disabled", "unlock"].iter().any(|k| c.contains(k)) {
+        "locked"
+    } else if c.contains("429") || c.contains("too many") {
+        "rate"
+    } else if ["-22406", "-20101"].iter().any(|k| c.contains(k)) {
+        "password"
+    } else if c.contains("anisette") {
+        "anisette"
+    } else {
+        "auth"
+    }
+}
+
+#[test]
+fn auth_codes() {
+    assert_eq!(auth_code("Auth error -20209: This Apple Account has been locked"), "locked");
+    assert_eq!(auth_code("Received 429 Too Many Requests, no retries left"), "rate");
+    assert_eq!(auth_code("Auth error -22406: Your Apple Account or password is incorrect"), "password");
+    assert_eq!(auth_code("Failed to get anisette client info"), "anisette");
+    assert_eq!(auth_code("No 2FA code provided, aborting"), "auth");
+}
+
 struct Login {
     email: String,
     session: DeveloperSession,
@@ -135,14 +162,24 @@ async fn login(request: &mut Value) -> Result<Login> {
         .anisette_provider(provider)
         .login(&pw, |params| async move { Ok(second_factor(params)) })
         .await
-        .map_err(|_| "auth")?;
+        .map_err(|e| auth_code(&format!("{e:?}")))?;
     drop(pw);
+    #[cfg(not(feature = "mobile"))]
     let mut session = DeveloperSession::from_account(&mut account)
         .await
         .map_err(|_| "session")?;
+    #[cfg(feature = "mobile")]
+    let (mut session, saved) = phone_session(&mut account, &email).await?;
     let teams = session.list_teams().await.map_err(|_| "teams")?;
     if teams.is_empty() {
         return Err("teams");
+    }
+    #[cfg(feature = "mobile")]
+    if request["remember"] == true {
+        use isideload::util::storage::SideloadingStorage;
+        session_store()
+            .store("apple", &saved)
+            .map_err(|_| "session_save")?;
     }
     Ok(Login {
         email,
@@ -249,8 +286,15 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     let targets: Vec<String> =
         serde_json::from_value(request["targets"].clone()).map_err(|_| "input")?;
     let prefix = format!("ls.{}.", team.team_id.to_lowercase());
+    #[cfg(feature = "mobile")]
+    let own = request["selfRenewal"] == true
+        && targets.len() == 1
+        && primary.to_ascii_lowercase().contains("lunastore")
+        && path.join("LunaSeed.ipa").is_file();
+    #[cfg(not(feature = "mobile"))]
+    let own = false;
     if targets.first() != Some(&primary)
-        || !primary.starts_with(&prefix)
+        || (!primary.starts_with(&prefix) && !own)
         || app.bundle.app_extensions().len() + 1 != targets.len()
         || !targets.iter().skip(1).all(|t| {
             t.starts_with(&(primary.clone() + "."))
@@ -345,22 +389,75 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
 }
 
 #[cfg(not(feature = "mobile"))]
-async fn provision_phone(team: &str, id: &str) -> Result<Value> {
+async fn provision_phone(id: &str, code: &str) -> Result<Value> {
     use idevice::{
         afc::opcode::AfcFopenMode,
         house_arrest::HouseArrestClient,
         remote_pairing::{RemotePairingLockdownService, RpPairingFile},
     };
+    if code.len() != 8 || !code.bytes().all(|c| c.is_ascii_digit()) {
+        return Err("pair_code");
+    }
     let (provider, _) = connected(id).await?;
-    let bundle = format!("ls.{}.app.lunastore.lunastore", team.to_ascii_lowercase());
+    let mut proxy = InstallationProxyClient::connect(&provider)
+        .await
+        .map_err(|_| "lookup")?;
+    let all = proxy
+        .get_apps(Some("User"), None)
+        .await
+        .map_err(|_| "lookup")?;
+    let candidates: Vec<_> = all
+        .iter()
+        .filter(|(bid, app)| {
+            bid.to_ascii_lowercase().contains("lunastore")
+                && app.as_dictionary().is_some_and(|p| {
+                    ["CFBundleExecutable", "CFBundleName"]
+                        .iter()
+                        .any(|k| p.get(*k).and_then(P::as_string) == Some("LunaStore"))
+                })
+        })
+        .map(|(bid, _)| bid.to_owned())
+        .collect();
+    if candidates.is_empty() {
+        return Err("not_installed");
+    }
     // This operation is available to the local UI only. Never return the key to the Python process.
-    let house = HouseArrestClient::connect(&provider)
+    let mut selected = None;
+    let mut accessible = false;
+    for bundle in candidates {
+        let house = HouseArrestClient::connect(&provider)
+            .await
+            .map_err(|_| "container")?;
+        let Ok(mut container) = house.vend_container(bundle).await else {
+            continue;
+        };
+        accessible = true;
+        let challenge = {
+            let Ok(mut f) = container
+                .open("tmp/LunaSetup.txt", AfcFopenMode::RdOnly)
+                .await
+            else {
+                continue;
+            };
+            let bytes = f.read_n(128).await;
+            let _ = f.close().await;
+            bytes
+        };
+        if challenge
+            .as_deref()
+            .is_ok_and(|bytes| valid_challenge(bytes, code, SystemTime::now()))
+        {
+            if selected.is_some() {
+                return Err("pair_code");
+            }
+            selected = Some(container);
+        }
+    }
+    let mut container = selected.ok_or(if accessible { "pair_code" } else { "container" })?;
+    container
+        .remove("tmp/LunaSetup.txt")
         .await
-        .map_err(|_| "container")?;
-    let mut container = house
-        .vend_container(bundle)
-        .await
-        .map_err(|_| "container")?;
+        .map_err(|_| "pair_code")?;
     let hostname = format!("LunaStore-{}", &digest(id.as_bytes())[..12]);
     let service = RemotePairingLockdownService::connect(&provider)
         .await
@@ -389,10 +486,29 @@ async fn provision_phone(team: &str, id: &str) -> Result<Value> {
     Ok(json!(true))
 }
 
+#[cfg(not(feature = "mobile"))]
+fn valid_challenge(input: &[u8], code: &str, now: SystemTime) -> bool {
+    let Ok(data) = std::str::from_utf8(input) else {
+        return false;
+    };
+    let Some((date, hash)) = data.split_once('|') else {
+        return false;
+    };
+    let Ok(start) = date.parse::<u64>() else {
+        return false;
+    };
+    let now = now.duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+    start <= now + 30
+        && now <= start.saturating_add(300)
+        && hash == digest(format!("LunaStore|{date}|{code}").as_bytes())
+}
+
 async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
     match field(&req, "op")? {
         "logout" => {
             *state = None;
+            #[cfg(feature = "mobile")]
+            clear_session()?;
             Ok(json!(true))
         }
         #[cfg(feature = "mobile")]
@@ -405,12 +521,24 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             devices().await?.iter().map(|d| &d.udid).collect::<Vec<_>>()
         )),
         #[cfg(not(feature = "mobile"))]
+        "prepare-phone" if req["consent"] == true => {
+            provision_phone(field(&req, "device")?, field(&req, "code")?).await
+        }
+        #[cfg(not(feature = "mobile"))]
         "probe" => {
             connected(field(&req, "device")?).await?;
             Ok(json!(true))
         }
-        "login" => {
+        "login" | "resume" => {
             *state = None;
+            #[cfg(feature = "mobile")]
+            let account = if req["op"] == "resume" {
+                restore_session().await?
+            } else {
+                clear_session()?;
+                login(&mut req).await?
+            };
+            #[cfg(not(feature = "mobile"))]
             let account = login(&mut req).await?;
             let result = json!(
                 account
@@ -422,7 +550,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             *state = Some(account);
             Ok(result)
         }
-        "status" | "install" | "prepare-phone" | "certificates" => {
+        "status" | "install" | "certificates" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -436,10 +564,6 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             }
             if req["op"] == "certificates" {
                 return identity::inspect(&mut login.session, &team, &login.email).await;
-            }
-            #[cfg(not(feature = "mobile"))]
-            if req["op"] == "prepare-phone" && req["consent"] == true {
-                return provision_phone(&team.team_id, field(&req, "device")?).await;
             }
             #[cfg(not(feature = "mobile"))]
             connected(field(&req, "device")?).await?;
@@ -461,6 +585,21 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
         }
         _ => Err("input"),
     }
+}
+
+#[cfg(not(feature = "mobile"))]
+#[test]
+fn usb_code_is_bound_and_expires() {
+    let value = format!("1000|{}", digest(b"LunaStore|1000|00123456"));
+    let time = UNIX_EPOCH + Duration::from_secs(1100);
+    assert!(valid_challenge(value.as_bytes(), "00123456", time));
+    assert!(!valid_challenge(value.as_bytes(), "00123457", time));
+    assert!(!valid_challenge(
+        value.as_bytes(),
+        "00123456",
+        time + Duration::from_secs(201)
+    ));
+    assert!(!valid_challenge(b"wrong", "00123456", time));
 }
 
 #[cfg(not(feature = "mobile"))]

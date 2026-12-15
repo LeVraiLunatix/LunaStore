@@ -45,14 +45,23 @@ extension ArchiveVault {
         guard roots.count == 1, let app = roots.first else { throw StoreError.invalid("Payload") }
         let original = candidate.audit.bundle
         let prefix = "ls." + team.lowercased() + "."
-        let current = Bundle.main.bundleIdentifier?.lowercased()
+        let identifier = Bundle.main.bundleIdentifier
+        let current = identifier?.lowercased()
         let own = "app.lunastore.lunastore"
+        var renewalID: String?
         if original.lowercased() == own || current == prefix + original.lowercased() {
-            guard original == own, candidate.listing == nil, current == prefix + own,
+            guard original == own, candidate.listing == nil, let identifier, identifier.lowercased().contains("lunastore"),
+                  let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+                  let bytes = try? Data(contentsOf: profile), bytes.count < 4_194_304,
+                  let start = bytes.range(of: Data("<?xml".utf8)), let end = bytes.range(of: Data("</plist>".utf8)),
+                  end.upperBound > start.lowerBound,
+                  let plist = try PropertyListSerialization.propertyList(from: bytes[start.lowerBound..<end.upperBound], format: nil) as? [String:Any],
+                  let ids = plist["TeamIdentifier"] as? [String], ids.contains(team),
                   let seed = Bundle.main.url(forResource: "LunaSeed", withExtension: "ipa"),
                   try SHA256.hash(data: Data(contentsOf: seed, options: .mappedIfSafe)).hex == candidate.digest else {
-                throw StoreError.invalid("LunaStore · Files")
+                throw StoreError.invalid(String(localized: "Renew with the original IPA and the team that installed LunaStore."))
             }
+            renewalID = identifier
             try fm.copyItem(at: seed, to: app.appending(path: "LunaSeed.ipa"))
         }
 
@@ -73,7 +82,7 @@ extension ArchiveVault {
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
             if !framework {
                 let bid = try Catalog.field(info, "CFBundleIdentifier")
-                let target = prefix + bid
+                let target = (parts.isEmpty ? renewalID : nil) ?? (prefix + bid)
                 try check(target.count <= 255 && bid.range(of: #"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"#, options: .regularExpression) != nil
                           && (parts.isEmpty ? bid == original : bid.hasPrefix(original + "."))
                           && !parts.contains { $0.target.lowercased() == target.lowercased() }

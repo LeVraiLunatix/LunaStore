@@ -8,6 +8,7 @@ import ssl
 import sys
 import tempfile
 import threading
+import time
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 import qrcode
@@ -64,7 +65,7 @@ class Desktop:
         icon = BASE / ("Luna.png" if hasattr(sys, "_MEIPASS") else "../Resources/Assets.xcassets/AppIcon.appiconset/Luna.png")
         self.icon = tk.PhotoImage(file=str(icon)).subsample(32)
         root.iconphoto(True, self.icon)
-        root.title("LunaStore  •  Compagnon Windows 1.0.1")
+        root.title("LunaStore  •  Compagnon Windows 1.1")
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
         body = tk.Frame(root, bg=BG, padx=27, pady=20)
@@ -76,15 +77,15 @@ class Desktop:
         line = self.row(p)
         self.phone = self.combo(line, 27)
         self.refresh = self.button(line, "Détecter", self.detect)
-        p = self.panel(body, "2     Choisis ton équipe Apple")
+        p = self.panel(body, "2     Jumelle LunaStore par USB")
+        self.label(p, "Si LunaStore est installé, affiche son code USB.\nConnecte ton compte Apple dans l’app sur l’iPhone.")
+        self.prepare = self.button(p, "Jumeler par USB", self.prepare_phone, True)
+        p = self.panel(body, "Option · Installation depuis le PC")
         line = self.row(p)
         self.team = self.combo(line, 15)
         self.login = self.button(line, "Connexion", self.connect)
         self.certificates = self.button(line, "Certificats", self.inspect_certificates)
         self.install = self.button(p, "Installer ou renouveler LunaStore", self.bootstrap, True)
-        p = self.panel(body, "3     Active la signature sur l’iPhone")
-        self.label(p, "Ouvre LunaStore, puis transfère le jumelage USB.\nEnsuite, utilise le Wi-Fi et LocalDevVPN sur l’iPhone.")
-        self.prepare = self.button(p, "Préparer l’iPhone", self.prepare_phone, True)
         self.label(p, "Facultatif · mode ordinateur avec QR et câble USB")
         line = self.row(p)
         self.host = self.combo(line, 19)
@@ -134,7 +135,7 @@ class Desktop:
         for button, enabled in ((self.refresh, editable), (self.login, editable and self.devices),
                                 (self.certificates, not self.busy and self.teams),
                                 (self.install, not self.busy and self.teams and self.devices),
-                                (self.prepare, editable and self.teams and self.devices),
+                                (self.prepare, editable and self.devices),
                                 (self.start, not self.busy and self.teams and self.devices and self.host.current() >= 0),
                                 (self.stop, self.server and not self.busy)):
             button.config(state="normal" if enabled else "disabled")
@@ -145,7 +146,7 @@ class Desktop:
             fn()
         self.root.after(70, self.tick)
 
-    def run(self, msg, work, done):
+    def run(self, msg, work, done, failed=None):
         self.busy = True
         self.message.set(msg)
         self.buttons()
@@ -153,6 +154,8 @@ class Desktop:
         def complete(result=None, error=None, certificate=False):
             self.busy = False
             if error:
+                if failed:
+                    failed()
                 self.message.set(error)
                 if certificate:
                     messagebox.showerror("Certificat de développement", error, parent=self.root)
@@ -191,7 +194,7 @@ class Desktop:
                 self.team.set("Déconnecté")
             if devices:
                 self.phone.current(0)
-            self.message.set("Sélectionne ton iPhone puis connecte-toi." if devices and not self.teams
+            self.message.set("Sélectionne ton iPhone puis clique sur Jumeler par USB." if devices and not self.teams
                              else "Appareil détecté." if devices else "Aucun iPhone détecté. Vérifie le câble et clique sur Détecter.")
         self.run("Recherche des appareils USB…", lambda: self.worker.call("devices"), found)
 
@@ -223,6 +226,11 @@ class Desktop:
         device = self.devices[self.phone.current()]
 
         def sign_in(_):
+            wait = int(getattr(self, "login_block", 0) - time.time())
+            if wait > 0:
+                # Hammering Apple after a refusal is what keeps accounts locked.
+                self.message.set(f"Pause de sécurité : attends encore {wait // 60 + 1} min avant de te reconnecter à Apple.")
+                return
             if not messagebox.askokcancel("Connexion Apple",
                     "LunaStore utilise une bibliothèque indépendante, isideload. "
                     "Le service tiers ani.iloader.app reçoit les données techniques Anisette nécessaires à la connexion. "
@@ -240,7 +248,8 @@ class Desktop:
             self.team.set("")
             self.team.config(values=())
             self.run("Connexion à Apple…", lambda: self.worker.call("login", email=email.strip(), password=password,
-                                                                    consent=True, prompt=self.prompt), authorized)
+                                                                    consent=True, prompt=self.prompt), authorized,
+                     lambda: setattr(self, "login_block", time.time() + 300))
 
         def authorized(teams):
             self.teams = teams
@@ -278,14 +287,20 @@ class Desktop:
         self.run("Préparation de l’IPA intégrée…", lambda: engine.bootstrap(stage), installed)
 
     def prepare_phone(self):
-        engine = self.engine()
-        if not messagebox.askokcancel("Jumelage privé", f"Transférer une clé de jumelage dans LunaStore sur l’iPhone …{engine.device[-6:]} ? "
-                "Elle permettra à LunaStore d’accéder aux services de développement depuis l’iPhone. Aucun QR code requis."):
+        device = self.devices[self.phone.current()]
+        code = simpledialog.askstring("Jumeler par USB", f"Sur l’iPhone …{device[-6:]}, ouvre LunaStore puis Générer un code USB.\n"
+                "Saisis les 8 chiffres pour autoriser le transfert de la clé de jumelage dans cette app uniquement. "
+                "Ce code ne vient pas d’Apple.", parent=self.root)
+        if code is None:
+            return
+        code = code.replace(" ", "")
+        if not (len(code) == 8 and code.isascii() and code.isdigit()):
+            self.message.set("Le code USB LunaStore doit contenir 8 chiffres.")
             return
         def finish(_):
-            self.message.set("Transfert effectué. Sur l’iPhone, ouvre Signer sur l’iPhone puis Utiliser le jumelage USB.")
-        self.run("Jumelage sécurisé par USB…", lambda: self.worker.call("prepare-phone", device=engine.device,
-                 team=engine.team, consent=True), finish)
+            self.message.set("Clé transférée. Active le Wi-Fi et LocalDevVPN puis touche Vérifier le jumelage USB dans LunaStore.")
+        self.run("Jumelage sécurisé par USB…", lambda: self.worker.call("prepare-phone", device=device,
+                 code=code, consent=True), finish)
 
     def pair(self):
         if self.server:

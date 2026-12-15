@@ -163,6 +163,9 @@
 "Invalid or expired RemotePairing file. Pair again over USB." = "Jumelage RemotePairing invalide ou expiré. Recommencez en USB.";
 "Check Wi-Fi, LocalDevVPN and the RemotePairing port." = "Vérifiez le Wi-Fi, LocalDevVPN et le port RemotePairing.";
 "Check your Apple Account and sign in again." = "Vérifiez votre compte Apple et reconnectez-vous.";
+"Apple locked this account. Stop retrying: each attempt extends the lock. Unlock it at iforgot.apple.com, wait a few minutes, then sign in once." = "Apple a verrouillé ce compte. Cessez d’essayer : chaque tentative prolonge le blocage. Déverrouillez-le sur iforgot.apple.com, attendez quelques minutes, puis connectez-vous une seule fois.";
+"Apple is limiting sign-in attempts. Wait at least 30 minutes before trying again." = "Apple limite les tentatives de connexion. Attendez au moins 30 minutes avant de réessayer.";
+"Apple rejected the Apple Account or password. Check them at account.apple.com before trying again, without repeating." = "Apple refuse l’identifiant ou le mot de passe. Vérifiez-les sur account.apple.com avant de réessayer, sans insister.";
 "Development certificate unavailable. No certificates were revoked." = "Certificat de développement indisponible. Aucun certificat révoqué.";
 "Set up iPhone signing in Settings first." = "Configurez d’abord la signature sur l’iPhone dans Réglages.";
 "Sign on iPhone" = "Signer sur l’iPhone";

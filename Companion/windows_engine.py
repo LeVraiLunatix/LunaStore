@@ -31,7 +31,9 @@ IPA = BASE / ("LunaStore.ipa" if hasattr(sys, "_MEIPASS") else "../build/LunaSto
 SELF = "app.lunastore.lunastore"
 
 ERRORS = {
-    "container": "Ouvre d’abord LunaStore sur l’iPhone avec le mode développeur activé, puis vérifie l’équipe.",
+    "container": "Accès à LunaStore refusé. Ouvre l’app sur l’iPhone déverrouillé avec le mode développeur activé.",
+    "not_installed": "LunaStore introuvable. Installe l’IPA sur l’iPhone en conservant LunaStore dans l’identifiant.",
+    "pair_code": "Code USB invalide ou expiré. Génère un nouveau code dans LunaStore et saisis-le dans les cinq minutes.",
     "remote": "Jumelage USB indisponible. Déverrouille l’iPhone et vérifie la confiance et le mode développeur.",
     "driver": "Ouvre Appareils Apple sous Windows, vérifie le pilote USB puis réessaie.",
     "usb": "Branche et déverrouille l’iPhone avec un câble USB de données.",
@@ -39,6 +41,9 @@ ERRORS = {
     "device": "L’iPhone connecté a changé.",
     "auth": "Connexion Apple interrompue. Vérifie le réseau, le compte et la double authentification.",
     "anisette": "Le service Anisette est indisponible.",
+    "locked": "Apple a verrouillé ce compte. Arrête d’essayer : chaque tentative prolonge le blocage. Déverrouille-le sur iforgot.apple.com, attends quelques minutes puis reconnecte-toi une seule fois.",
+    "rate": "Apple limite les tentatives de connexion. Attends au moins 30 minutes avant de réessayer.",
+    "password": "Apple refuse l’identifiant ou le mot de passe. Vérifie-les sur appleid.apple.com avant de réessayer, sans insister.",
     "teams": "Équipe indisponible. Vérifie ton compte et les accords sur developer.apple.com.",
     "session": "Session Apple indisponible. Relance le compagnon et reconnecte-toi.",
     "register": "Apple n’a pas enregistré cet iPhone. Vérifie les droits et quotas de l’équipe.",

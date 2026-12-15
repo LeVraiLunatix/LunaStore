@@ -45,6 +45,10 @@ extension Store {
 
     func prepare(_ listing: Listing? = nil, input: URL? = nil) async {
         guard !busy else { return }
+        if signer.enabled && !signer.ready {
+            showPhoneSetup = true
+            return
+        }
         let updating = apps.contains { $0.bundle == listing?.bundle }
         let event = start(updating ? "update" : "install", listing?.name ?? "IPA")
         do {
@@ -238,6 +242,10 @@ extension Store {
 
     func background() async {
         guard !busy, UserDefaults.standard.bool(forKey: "autoRefresh") else { return }
+        await signer.resume(force: true)
+        if signer.enabled && !signer.working && signer.hasKeys && signer.device.isEmpty && !signer.teams.isEmpty {
+            try? await signer.verify()
+        }
         retry = true
         schedule()
         for event in events where event.pending != nil && !Task.isCancelled {

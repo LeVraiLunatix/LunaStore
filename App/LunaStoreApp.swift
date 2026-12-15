@@ -58,12 +58,22 @@ struct Home: View {
         .sheet(item: $model.review) { item in
             ReviewView(approval: item).interactiveDismissDisabled()
         }
+        .sheet(isPresented: $model.showPhoneSetup) {
+            NavigationStack {
+                PhoneSetup().toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Done") { store.showPhoneSetup = false }.disabled(store.signer.working)
+                    }
+                }
+            }
+        }
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
             OnboardingView().interactiveDismissDisabled().storeErrors()
         }
         .storeErrors(enabled: onboarded)
         .task(id: onboarded) {
             guard onboarded else { return }
+            await store.signer.resume()
             for event in store.events where event.pending != nil {
                 await store.recover(event, silent: true)
             }
