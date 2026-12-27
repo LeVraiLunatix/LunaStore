@@ -10,6 +10,7 @@ struct PhoneSetup: View {
     @State private var consent = false
     @State private var remember = false
     @State private var issue: String?
+    @State private var failed = false
     @State private var received = false
     @Environment(\.scenePhase) private var phase
 
@@ -29,7 +30,6 @@ struct PhoneSetup: View {
                         }
                     }.padding(.vertical, 6)
                 }
-                if signer.working { ProgressView() }
                 if let message = issue ?? signer.resumeIssue {
                     Section {
                         Label { Text(verbatim: message) } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -53,6 +53,9 @@ struct PhoneSetup: View {
             }
         }
         .disabled(store.busy || signer.working)
+        // Feedback must show wherever the form is scrolled.
+        .overlay { if signer.working { ProgressView().controlSize(.large).padding(28).glassEffect() } }
+        .alert("LunaStore", isPresented: $failed) { Button("OK") {} } message: { Text(verbatim: issue ?? "") }
         .navigationTitle("LunaStore")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -64,7 +67,7 @@ struct PhoneSetup: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data]) { result in
             switch result {
             case .success(let url): verify(url)
-            case .failure(let error): issue = error.localizedDescription
+            case .failure(let error): issue = error.localizedDescription; failed = true
             }
         }
     }
@@ -104,7 +107,7 @@ struct PhoneSetup: View {
                 SecureField("Password", text: $password).textContentType(.password)
                 Text("LunaStore uses isideload to sign in to Apple. Your password is never saved or sent to the PC.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Toggle("Allow technical Anisette data to be sent to ani.iloader.app", isOn: $consent)
+                Toggle("Allow technical Anisette data to be sent to mac-ani.jkcoxson.com", isOn: $consent)
                     .font(.footnote)
                 Toggle("Keep my session in Keychain", isOn: $remember)
                 Button {
@@ -192,6 +195,6 @@ struct PhoneSetup: View {
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
         issue = nil
         store.signer.resumeIssue = nil
-        Task { do { try await action() } catch { issue = Store.message(error) } }
+        Task { do { try await action() } catch { issue = Store.message(error); failed = true } }
     }
 }

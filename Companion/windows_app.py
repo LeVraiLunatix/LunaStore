@@ -233,7 +233,7 @@ class Desktop:
                 return
             if not messagebox.askokcancel("Connexion Apple",
                     "LunaStore utilise une bibliothèque indépendante, isideload. "
-                    "Le service tiers ani.iloader.app reçoit les données techniques Anisette nécessaires à la connexion. "
+                    "Le service tiers mac-ani.jkcoxson.com reçoit les données techniques Anisette nécessaires à la connexion. "
                     "Le mot de passe sert à l’authentification Apple et n’est pas enregistré par le compagnon.\n\n"
                     "Les clés de développement et les données Anisette persistent dans le Gestionnaire d’identifiants Windows. Continuer ?"):
                 self.message.set("Connexion annulée.")

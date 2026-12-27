@@ -12,101 +12,11 @@ use idevice::{
     rsd::RsdHandshake,
     tcp::handle::AdapterHandle,
 };
-use isideload::{
-    auth::apple_account::{AppToken, AppleAccount},
-    util::storage::SideloadingStorage,
-};
 use std::{
     ffi::{CStr, CString, c_char},
     sync::{Mutex, OnceLock, mpsc},
 };
 use tokio::net::TcpStream;
-
-// Only the app-scoped developer session lives in the iPhone Keychain.
-// The password, verification codes and session data never cross to the PC.
-fn session_store() -> KeyringStorage {
-    KeyringStorage::new("LunaStore.iOS.DeveloperSession".into())
-}
-
-fn clear_session() -> Result<()> {
-    #[cfg(target_os = "ios")]
-    {
-        let store = session_store();
-        if store
-            .retrieve("apple")
-            .map_err(|_| "session_save")?
-            .is_some()
-        {
-            store.delete("apple").map_err(|_| "session_save")?;
-        }
-    }
-    Ok(())
-}
-
-async fn phone_session(
-    account: &mut AppleAccount,
-    email: &str,
-) -> Result<(DeveloperSession, Zeroizing<String>)> {
-    let token = account
-        .get_app_token("xcode.auth")
-        .await
-        .map_err(|_| "session")?;
-    let id = account
-        .spd
-        .as_ref()
-        .and_then(|v| v.get("adsid"))
-        .and_then(P::as_string)
-        .ok_or("session")?
-        .to_owned();
-    let fields = (email, &id, &token.token, token.duration, token.expiry);
-    let saved = Zeroizing::new(serde_json::to_string(&fields).map_err(|_| "session_save")?);
-    let session = DeveloperSession::new(
-        token,
-        id,
-        account.grandslam_client.clone(),
-        account.anisette_generator.clone(),
-    );
-    Ok((session, saved))
-}
-
-async fn restore_session() -> Result<Login> {
-    let saved = Zeroizing::new(
-        session_store()
-            .retrieve("apple")
-            .map_err(|_| "session_save")?
-            .ok_or("session")?,
-    );
-    let (email, id, token, duration, expiry): (String, String, String, u64, u64) =
-        serde_json::from_str(&saved).map_err(|_| "session")?;
-    let provider = RemoteV3AnisetteProvider::default()
-        .map_err(|_| "anisette")?
-        .set_storage(Box::new(KeyringStorage::new("LunaStore.Anisette".into())));
-    let account = AppleAccountBuilder::new(&email)
-        .err_429_retries(None)
-        .anisette_provider(provider)
-        .build()
-        .await
-        .map_err(|_| "session")?;
-    let mut session = DeveloperSession::new(
-        AppToken {
-            token,
-            duration,
-            expiry,
-        },
-        id,
-        account.grandslam_client,
-        account.anisette_generator,
-    );
-    let teams = session.list_teams().await.map_err(|_| "session")?;
-    if teams.is_empty() {
-        return Err("teams");
-    }
-    Ok(Login {
-        email,
-        session,
-        teams,
-    })
-}
 
 // Restrict all developer connections to the local VPN's device endpoint.
 async fn local_link(req: &Value) -> Result<((AdapterHandle, RsdHandshake), IdeviceInfo)> {
@@ -159,9 +69,16 @@ async fn local_link(req: &Value) -> Result<((AdapterHandle, RsdHandshake), Idevi
     {
         return Err("device");
     }
+    let version = lock
+        .get_value(Some("ProductVersion"), None)
+        .await
+        .map_err(|_| "device")?
+        .as_string()
+        .ok_or("device")?
+        .to_owned();
     Ok((
         (link, services),
-        IdeviceInfo::new("LunaStore iPhone".into(), udid),
+        IdeviceInfo::new("LunaStore iPhone".into(), udid, version),
     ))
 }
 

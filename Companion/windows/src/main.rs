@@ -12,7 +12,9 @@ use idevice::{
 use isideload::{
     anisette::remote_v3::RemoteV3AnisetteProvider,
     auth::{
-        apple_account::{TwoFactorCallbackParams, TwoFactorCallbackResponse as Answer},
+        apple_account::{
+            AppToken, AppleAccount, TwoFactorCallbackParams, TwoFactorCallbackResponse as Answer,
+        },
         builder::AppleAccountBuilder,
     },
     dev::developer_session::{
@@ -22,7 +24,9 @@ use isideload::{
         application::Application, builder::ExtensionsBehavior, cert_identity::CertificateIdentity,
         install::install_app,
     },
-    util::{device::IdeviceInfo, keyring_storage::KeyringStorage},
+    util::{
+        device::IdeviceInfo, keyring_storage::KeyringStorage, storage::SideloadingStorage,
+    },
 };
 use plist::{Dictionary, Value as P};
 use serde_json::{Value, json};
@@ -37,6 +41,10 @@ use zeroize::Zeroizing;
 type Result<T> = std::result::Result<T, &'static str>;
 
 mod identity;
+#[cfg(feature = "gui")]
+mod gui;
+#[cfg(feature = "gui")]
+mod ipa;
 
 #[cfg(not(feature = "mobile"))]
 fn send(value: Value) {
@@ -80,6 +88,30 @@ async fn connected(id: &str) -> Result<(UsbmuxdProvider, IdeviceInfo)> {
         return Err("device");
     }
     Ok((provider, info))
+}
+
+/// The server iloader uses. It presents a Mac to Apple, as Sideloadly does.
+const ANISETTE: &str = "https://mac-ani.jkcoxson.com";
+
+fn anisette() -> Result<RemoteV3AnisetteProvider> {
+    Ok(RemoteV3AnisetteProvider::default_provider()
+        .map_err(|_| "anisette")?
+        .set_url(ANISETTE)
+        // A state provisioned with one server is not reused with another.
+        .set_storage(Box::new(KeyringStorage::new("LunaStore.Anisette.Mac".into()))))
+}
+
+/// Keeps enough of a refused sign-in to diagnose it, so it is not retried blind.
+#[cfg(not(feature = "mobile"))]
+fn report_refusal(chain: &str, email: &str) {
+    if let Some(number) = apple_number(chain) {
+        send(json!({"apple_code":number}));
+    }
+    if let Some(data) = std::env::var_os("APPDATA") {
+        let folder = PathBuf::from(data).join("LunaStore");
+        let _ = std::fs::create_dir_all(&folder);
+        let _ = std::fs::write(folder.join("connexion.log"), masked(chain, email));
+    }
 }
 
 fn second_factor(params: TwoFactorCallbackParams) -> Answer {
@@ -135,6 +167,41 @@ fn auth_codes() {
     assert_eq!(auth_code("Auth error -22406: Your Apple Account or password is incorrect"), "password");
     assert_eq!(auth_code("Failed to get anisette client info"), "anisette");
     assert_eq!(auth_code("No 2FA code provided, aborting"), "auth");
+    assert_eq!(apple_number("index.crates.io-1949cf8c: Auth error -29004: mismatch"), Some(-29004));
+    assert_eq!(apple_number("id 8f2a-1234-9c at 2026-12-27"), None);
+    let chain = format!("user a@b.fr token {} end", "A1".repeat(20));
+    assert_eq!(masked(&chain, "a@b.fr"), "user <email> token <masqué> end");
+}
+
+/// Apple's numeric reason, for example -29004.
+fn apple_number(chain: &str) -> Option<i64> {
+    chain.match_indices('-').find_map(|(at, _)| {
+        // Dashes inside identifiers and paths are not error numbers.
+        if chain[..at].ends_with(|c: char| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let rest = &chain[at + 1..];
+        let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        let whole = !rest[end..].starts_with(|c: char| c.is_ascii_alphanumeric());
+        ((4..=6).contains(&end) && whole)
+            .then(|| rest[..end].parse::<i64>().ok())
+            .flatten()
+            .map(|n| -n)
+    })
+}
+
+/// The error chain without the address or anything long enough to be a token.
+fn masked(chain: &str, email: &str) -> String {
+    let token = |c: char| c.is_ascii_alphanumeric() || "+/=_".contains(c);
+    chain
+        .replace(email, "<email>")
+        .split_inclusive(|c| !token(c))
+        .map(|part| match part.find(|c| !token(c)) {
+            Some(end) if end >= 32 => format!("<masqué>{}", &part[end..]),
+            None if part.len() >= 32 => "<masqué>".into(),
+            _ => part.into(),
+        })
+        .collect()
 }
 
 struct Login {
@@ -152,34 +219,117 @@ async fn login(request: &mut Value) -> Result<Login> {
     if pw.is_empty() || request["consent"] != true {
         return Err("consent");
     }
-    let provider = RemoteV3AnisetteProvider::default()
-        .map_err(|_| "anisette")?
-        .set_storage(Box::new(KeyringStorage::new(
-            "LunaStore.Anisette".to_string(),
-        )));
+    let provider = anisette()?;
     let mut account = AppleAccountBuilder::new(&email)
         .err_429_retries(None)
         .anisette_provider(provider)
         .login(&pw, |params| async move { Ok(second_factor(params)) })
         .await
-        .map_err(|e| auth_code(&format!("{e:?}")))?;
+        .map_err(|e| {
+            let chain = format!("{e:?}");
+            #[cfg(not(feature = "mobile"))]
+            report_refusal(&chain, &email);
+            auth_code(&chain)
+        })?;
     drop(pw);
-    #[cfg(not(feature = "mobile"))]
-    let mut session = DeveloperSession::from_account(&mut account)
-        .await
-        .map_err(|_| "session")?;
-    #[cfg(feature = "mobile")]
-    let (mut session, saved) = phone_session(&mut account, &email).await?;
+    let (mut session, saved) = app_session(&mut account, &email).await?;
     let teams = session.list_teams().await.map_err(|_| "teams")?;
     if teams.is_empty() {
         return Err("teams");
     }
-    #[cfg(feature = "mobile")]
     if request["remember"] == true {
-        use isideload::util::storage::SideloadingStorage;
+        let stored = session_store().store("apple", &saved);
+        // On the PC a session that cannot be saved only means typing the password again.
+        if cfg!(feature = "mobile") && stored.is_err() {
+            return Err("session_save");
+        }
+    }
+    Ok(Login {
+        email,
+        session,
+        teams,
+    })
+}
+
+// Only the app-scoped developer session is stored, never the password or a verification code.
+fn session_store() -> KeyringStorage {
+    KeyringStorage::new(if cfg!(target_os = "ios") {
+        "LunaStore.iOS.DeveloperSession".into()
+    } else {
+        "LunaStore.Session".into()
+    })
+}
+
+fn clear_session() -> Result<()> {
+    // The mobile engine tests run on a PC and must not erase the companion's session.
+    if cfg!(target_os = "ios") || cfg!(not(feature = "mobile")) {
+        let store = session_store();
+        if store
+            .retrieve("apple")
+            .map_err(|_| "session_save")?
+            .is_some()
+        {
+            store.delete("apple").map_err(|_| "session_save")?;
+        }
+    }
+    Ok(())
+}
+
+async fn app_session(
+    account: &mut AppleAccount,
+    email: &str,
+) -> Result<(DeveloperSession, Zeroizing<String>)> {
+    let token = account
+        .get_app_token("xcode.auth")
+        .await
+        .map_err(|_| "session")?;
+    let id = account
+        .spd
+        .as_ref()
+        .and_then(|v| v.get("adsid"))
+        .and_then(P::as_string)
+        .ok_or("session")?
+        .to_owned();
+    let fields = (email, &id, &token.token, token.duration, token.expiry);
+    let saved = Zeroizing::new(serde_json::to_string(&fields).map_err(|_| "session_save")?);
+    let session = DeveloperSession::new(
+        token,
+        id,
+        account.grandslam_client.clone(),
+        account.anisette_generator.clone(),
+    );
+    Ok((session, saved))
+}
+
+async fn restore_session() -> Result<Login> {
+    let saved = Zeroizing::new(
         session_store()
-            .store("apple", &saved)
-            .map_err(|_| "session_save")?;
+            .retrieve("apple")
+            .map_err(|_| "session_save")?
+            .ok_or("session")?,
+    );
+    let (email, id, token, duration, expiry): (String, String, String, u64, u64) =
+        serde_json::from_str(&saved).map_err(|_| "session")?;
+    let provider = anisette()?;
+    let account = AppleAccountBuilder::new(&email)
+        .err_429_retries(None)
+        .anisette_provider(provider)
+        .build()
+        .await
+        .map_err(|_| "session")?;
+    let mut session = DeveloperSession::new(
+        AppToken {
+            token,
+            duration,
+            expiry,
+        },
+        id,
+        account.grandslam_client,
+        account.anisette_generator,
+    );
+    let teams = session.list_teams().await.map_err(|_| "session")?;
+    if teams.is_empty() {
+        return Err("teams");
     }
     Ok(Login {
         email,
@@ -365,7 +515,13 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     };
     #[cfg(not(feature = "mobile"))]
     let mut proxy = {
-        install_app(&provider, &path, |_| {})
+        // Opt-in: the Python companion does not expect progress messages.
+        let progress = request["progress"] == true;
+        install_app(&provider, &path, |percent| {
+            if progress {
+                send(json!({"progress":percent}));
+            }
+        })
             .await
             .map_err(|_| "install")?;
         InstallationProxyClient::connect(&provider)
@@ -507,7 +663,6 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
     match field(&req, "op")? {
         "logout" => {
             *state = None;
-            #[cfg(feature = "mobile")]
             clear_session()?;
             Ok(json!(true))
         }
@@ -521,6 +676,15 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             devices().await?.iter().map(|d| &d.udid).collect::<Vec<_>>()
         )),
         #[cfg(not(feature = "mobile"))]
+        "phones" => {
+            let mut list = Vec::new();
+            for d in devices().await? {
+                let name = connected(&d.udid).await.ok().map(|(_, info)| info.name);
+                list.push(json!({"id":d.udid,"name":name}));
+            }
+            Ok(json!(list))
+        }
+        #[cfg(not(feature = "mobile"))]
         "prepare-phone" if req["consent"] == true => {
             provision_phone(field(&req, "device")?, field(&req, "code")?).await
         }
@@ -531,15 +695,12 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
         }
         "login" | "resume" => {
             *state = None;
-            #[cfg(feature = "mobile")]
             let account = if req["op"] == "resume" {
                 restore_session().await?
             } else {
                 clear_session()?;
                 login(&mut req).await?
             };
-            #[cfg(not(feature = "mobile"))]
-            let account = login(&mut req).await?;
             let result = json!(
                 account
                     .teams
@@ -603,8 +764,21 @@ fn usb_code_is_bound_and_expires() {
 }
 
 #[cfg(not(feature = "mobile"))]
-#[tokio::main]
-async fn main() {
+fn main() {
+    // The window runs this same program with --worker, which keeps the signing engine isolated.
+    #[cfg(feature = "gui")]
+    if std::env::args().nth(1).as_deref() != Some("--worker") {
+        return gui::run();
+    }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(serve());
+}
+
+#[cfg(not(feature = "mobile"))]
+async fn serve() {
     let _ = rustls::crypto::ring::default_provider().install_default();
     if isideload::init().is_err() {
         return;
@@ -628,6 +802,23 @@ async fn main() {
             };
         send(response)
     }
+}
+
+#[cfg(not(feature = "mobile"))]
+#[tokio::test]
+#[ignore = "Contacts Apple and the Anisette server, without any account"]
+async fn anisette_server_provisions() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let mut account = AppleAccountBuilder::new("nobody@example.invalid")
+        .anisette_provider(anisette().unwrap())
+        .build()
+        .await
+        .unwrap();
+    account
+        .anisette_generator
+        .get_anisette_data(account.grandslam_client.clone())
+        .await
+        .unwrap();
 }
 
 #[cfg(not(feature = "mobile"))]

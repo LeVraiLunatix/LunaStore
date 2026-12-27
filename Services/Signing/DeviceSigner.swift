@@ -79,7 +79,12 @@ final class DeviceSigner {
     var enabled = UserDefaults.standard.object(forKey: "onPhone") as? Bool ?? ((try? Keychain.load()) == nil) {
         didSet { UserDefaults.standard.set(enabled, forKey: "onPhone") }
     }
-    var port = UserDefaults.standard.string(forKey: "rpPort") ?? "49152" {
+    // A mistyped port used to make every check fail, so an unusable one falls back to the default.
+    private nonisolated static func usable(_ port: String?) -> String {
+        guard let port, let number = UInt16(port), number >= 1024 else { return "49152" }
+        return port
+    }
+    var port = DeviceSigner.usable(UserDefaults.standard.string(forKey: "rpPort")) {
         didSet { UserDefaults.standard.set(port, forKey: "rpPort") }
     }
     var team = UserDefaults.standard.string(forKey: "phoneTeam") ?? "" {
@@ -168,6 +173,7 @@ final class DeviceSigner {
 
     func verify(_ input: URL? = nil) async throws {
         try check(prompt.isEmpty && !working, "Busy")
+        port = Self.usable(port)
         device = ""
         let record: Data
         if let input {

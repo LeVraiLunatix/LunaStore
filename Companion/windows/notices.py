@@ -8,7 +8,7 @@ import zipfile
 
 out = Path("build/Windows")
 metadata = json.loads(subprocess.check_output([
-    "cargo", "metadata", "--locked", "--format-version", "1",
+    "cargo", "metadata", "--locked", "--all-features", "--format-version", "1",
     "--filter-platform", "x86_64-pc-windows-msvc", "--manifest-path", "Companion/windows/Cargo.toml",
 ]))
 with zipfile.ZipFile(out / "Licences-et-sources.zip", "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
@@ -38,6 +38,6 @@ with zipfile.ZipFile(out / "Licences-et-sources.zip", "w", zipfile.ZIP_DEFLATED,
     for f in (Path("Docs/LGPL-2.1.txt"), Path("Docs/ZIPFoundation.txt"), Path("Docs/Windows.md")):
         z.write(f)
     for filename in ("build_windows.ps1","engine.py","server.py","windows_app.py","windows_engine.py",
-                     "windows/Cargo.toml","windows/Cargo.lock","windows/src/main.rs","windows/src/mobile.rs","windows/src/identity.rs","windows/test_windows.py",
+                     "windows/Cargo.toml","windows/Cargo.lock","windows/src/main.rs","windows/src/mobile.rs","windows/src/identity.rs","windows/src/gui.rs","windows/src/ipa.rs","windows/build.rs","windows/test_windows.py",
                      "windows/notices.py","windows/requirements.txt"):
         z.write("Companion/" + filename, "Sources/Companion/" + filename)

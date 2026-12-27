@@ -11,12 +11,17 @@ crate-type = ["staticlib"]
 
 [features]
 mobile = ["idevice/tunnel_tcp_stack", "dep:base64"]
+# The Windows window: cargo build --release --features gui
+gui = ["dep:eframe", "dep:rfd", "dep:zip"]
 
 [dependencies]
+eframe = { version = "0.32", optional = true, default-features = false, features = ["accesskit", "default_fonts", "glow"] }
+rfd = { version = "0.15", optional = true }
+zip = { version = "9.9", optional = true, default-features = false, features = ["deflate"] }
 base64 = { version = "0.22", optional = true }
-isideload = "=0.5.2"
+isideload = "=1.0.2"
 idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp", "house_arrest"] }
-apple-codesign-quick = "=0.1.0"
+apple-codesign-quick = "=0.2.0"
 tokio = { version = "1", features = ["macros","rt-multi-thread","time","net"] }
 plist = "1"
 serde_json = "1"
@@ -26,7 +31,7 @@ sha2 = "0.11"
 der = "0.7"
 rsa = "0.9"
 x509-cert = "0.2"
-rootcause = "0.12"
+rootcause = "0.13"
 rand = "0.8"
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "crypto"] }
 

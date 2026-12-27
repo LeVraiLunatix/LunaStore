@@ -27,6 +27,12 @@ try {
     if ($result.ipa -ne (Get-FileHash $ipa).Hash -or !$result.qr -or !$result.dpapi) { throw 'Invalid package' }
     & $python Companion/windows/notices.py
     if ($LASTEXITCODE) { throw 'Dependency notices' }
+    # The Rust-only window. Built last: it reuses the worker's file name in target/release.
+    cargo test --release --locked --features gui --manifest-path Companion/windows/Cargo.toml
+    if ($LASTEXITCODE) { throw 'Window tests' }
+    cargo build --release --locked --features gui --manifest-path Companion/windows/Cargo.toml
+    if ($LASTEXITCODE) { throw 'Window build' }
+    Copy-Item -LiteralPath $worker -Destination 'build/Windows/LunaStore.exe'
     Copy-Item -LiteralPath 'Docs/Windows.md' -Destination 'build/Windows/Lisez-moi.md'
     Copy-Item -LiteralPath $ipa -Destination 'build/Windows/LunaStore.ipa'
     $result

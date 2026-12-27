@@ -30,7 +30,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     root = "Payload/LunaStore.app/"
     executable = archive.read(root + "LunaStore")
     assert struct.unpack_from("<II", executable) == (0xfeedfacf, 0x0100000c)
-    assert all(value in executable for value in (b"ani.iloader.app", b"LunaStore.Development", b"RemotePairing"))
+    assert all(value in executable for value in (b"mac-ani.jkcoxson.com", b"LunaStore.Development", b"RemotePairing"))
     fr = plistlib.loads(archive.read(root + "fr.lproj/Localizable.strings"))
     assert fr["Discover"] == "Découvrir" and fr["Sign on iPhone"] == "Signer sur l’iPhone"
     assert root + "LunaSeed.ipa" not in archive.namelist()
