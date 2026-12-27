@@ -24,8 +24,9 @@ extension ArchiveVault {
             try check(entry.type == .file && !entry.path.contains("\\") && !entry.path.contains(":")
                       && !entry.path.utf8.contains(0) && !components.contains(where: { ["",".",".."].contains($0) }),
                       "Unsafe ZIP path")
+            // Those components cannot leave root. Do not compare standardized paths: on iPhone, "/private"
+            // is dropped from a folder that exists and kept on a file not yet written.
             let destination = root.appendingPathComponent(entry.path)
-            try check(destination.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path + "/"), "ZIP path")
             try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: destination, options: .withoutOverwriting)
             let file = try FileHandle(forWritingTo: destination)
