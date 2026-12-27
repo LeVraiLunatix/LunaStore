@@ -25,9 +25,15 @@ use isideload::{
         install::install_app,
     },
     util::{
-        device::IdeviceInfo, keyring_storage::KeyringStorage, storage::SideloadingStorage,
+        device::IdeviceInfo, storage::SideloadingStorage,
     },
 };
+#[cfg(not(target_os = "ios"))]
+use isideload::util::keyring_storage::KeyringStorage;
+#[cfg(target_os = "ios")]
+mod ios_keychain;
+#[cfg(target_os = "ios")]
+use ios_keychain::KeyringStorage;
 use plist::{Dictionary, Value as P};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
