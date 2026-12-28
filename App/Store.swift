@@ -40,6 +40,7 @@ final class Store {
             UserDefaults.standard.set(screen != "welcome", forKey: "onboarded")
             if let tab = Int(screen), (0...3).contains(tab) { selected = tab }
             showPhoneSetup = screen == "setup"
+            if screen == "add" { selected = 2 }
         }
         #endif
         sources = try context.fetch(FetchDescriptor<Repository>(sortBy: [SortDescriptor(\.origin)]))

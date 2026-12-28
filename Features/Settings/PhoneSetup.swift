@@ -23,10 +23,9 @@ struct PhoneSetup: View {
                         Image(systemName: signer.ready ? "checkmark.seal.fill" : "moon.stars.fill")
                             .font(.largeTitle).foregroundStyle(signer.ready ? Color.green : Color.lunar)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(signer.ready ? LocalizedStringKey("Everything is ready") : LocalizedStringKey("Three steps, once"))
+                            Text(signer.ready ? LocalizedStringKey("Everything is ready") : LocalizedStringKey("Two steps"))
                                 .font(.title3.bold())
-                            Text(signer.ready ? LocalizedStringKey("You can install apps. No computer needed.")
-                                 : LocalizedStringKey("Do them in order. After that your iPhone installs apps on its own."))
+                            Text(signer.ready ? LocalizedStringKey("No computer needed.") : LocalizedStringKey("Only once."))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 6)
@@ -39,7 +38,6 @@ struct PhoneSetup: View {
                 }
                 account
                 if signer.prompt.isEmpty {
-                    VPNControls(title: "2 · LocalDevVPN")
                     pairing
                     if !signer.teams.isEmpty { certificates }
                 }
@@ -49,7 +47,7 @@ struct PhoneSetup: View {
                     Toggle("Sign on iPhone", isOn: $signer.enabled)
                     if !signer.enabled { NavigationLink("Apple Account & computer") { PairingView() } }
                 } footer: {
-                    Text("Turn off to use a paired computer. The app never switches automatically.")
+                    Text("Turn off to go through a computer.")
                 }
             }
         }
@@ -88,7 +86,7 @@ struct PhoneSetup: View {
                 }
                 Button("Cancel", role: .cancel) { answer([:]) }
             } else if !signer.teams.isEmpty {
-                Label("Signed in on this iPhone", systemImage: "person.crop.circle.badge.checkmark")
+                Label("Signed in", systemImage: "person.crop.circle.badge.checkmark")
                     .foregroundStyle(Color.lunar)
                 Picker("Team", selection: $signer.team) {
                     ForEach(signer.teams) { team in
@@ -106,25 +104,25 @@ struct PhoneSetup: View {
                 TextField("Apple Account", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                     .autocorrectionDisabled().textContentType(.username)
                 SecureField("Password", text: $password).textContentType(.password)
-                Text("LunaStore uses isideload to sign in to Apple. Your password is never saved or sent to the PC.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Toggle("Allow technical Anisette data to be sent to mac-ani.jkcoxson.com", isOn: $consent)
-                    .font(.footnote)
-                Toggle("Keep my session in Keychain", isOn: $remember)
+                Toggle(isOn: $consent) {
+                    Text("Allow Anisette")
+                    Text(verbatim: "mac-ani.jkcoxson.com")
+                }
+                Toggle("Stay signed in", isOn: $remember)
                 Button {
                     let request: [String: Any] = ["op":"login", "email":email.trimmingCharacters(in: .whitespacesAndNewlines),
                                                   "password":password, "consent":consent, "remember":remember]
                     password = ""
                     answer(request)
                 } label: {
-                    Text("Sign in on iPhone").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 5)
+                    Text("Sign in").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 5)
                 }
                 .buttonStyle(.glassProminent).disabled(!consent || email.isEmpty || password.isEmpty)
             }
         } header: {
             step("1 · Apple Account", done: !signer.teams.isEmpty)
         } footer: {
-            Text("Apple needs your account to sign apps. A free account is enough. Saving the session lets updates and renewals run without typing your password again.")
+            Text("A free account is enough. Your password is never saved. Anisette is technical data Apple asks for, prepared by that server.")
         }
     }
 
@@ -142,9 +140,10 @@ struct PhoneSetup: View {
                 Label("Connected", systemImage: "checkmark.shield.fill")
                 LabeledContent("Device suffix", value: String(signer.device.suffix(6)))
             }
-            if !signer.hasKeys {
-                Text("Plug this iPhone into your PC. Tap Generate USB code, then type the code in the LunaStore window, under Pair LunaStore. Then come back and tap Verify.")
-                    .font(.subheadline)
+            if !signer.hasKeys || !signer.direct {
+                Label("Plug this iPhone into your PC", systemImage: "1.circle")
+                Label("Create the code below", systemImage: "2.circle")
+                Label("Type it in the Windows window", systemImage: "3.circle")
                 if !signer.usbCode.isEmpty {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         if context.date < signer.usbDeadline {
@@ -156,30 +155,30 @@ struct PhoneSetup: View {
                         } else { Text("Code expired") }
                     }
                 }
-                Button("Generate USB code", systemImage: "cable.connector") { perform { try signer.beginUSB() } }
+                Button("Create the code", systemImage: "cable.connector") { perform { try signer.beginUSB() } }
             }
-            if received || !signer.hasKeys {
-                Button("Verify USB pairing", systemImage: "checkmark.shield") { verify(signer.received) }
+            if received || !signer.hasKeys || !signer.direct {
+                Button("Verify pairing", systemImage: "checkmark.shield") { verify(signer.received) }
             }
-            if signer.hasKeys { Button("Check pairing") { verify(nil) } }
-            DisclosureGroup("Advanced pairing") {
+            if signer.hasKeys { Button("Test the connection", systemImage: "wifi") { verify(nil) } }
+            DisclosureGroup("Advanced options") {
                 LabeledContent("RemotePairing port") {
                     TextField("49152", text: $signer.port).keyboardType(.numberPad).multilineTextAlignment(.trailing)
                         .onChange(of: signer.port) { signer.device = "" }
                 }
-                Button("Import pairing file", systemImage: "doc.badge.plus") { importing = true }
+                Button("Import a file", systemImage: "doc.badge.plus") { importing = true }
                 if signer.hasKeys {
-                    Button("Forget iPhone pairing", role: .destructive) { perform { try await signer.forget() } }
+                    Button("Forget pairing", role: .destructive) { perform { try await signer.forget() } }
                 }
             }
-        } header: { step("3 · Pair this iPhone", done: !signer.device.isEmpty) }
-          footer: { Text("Pairing proves this iPhone trusts itself to install apps. It is done once. Wi-Fi and LocalDevVPN must be on to verify.") }
+        } header: { step("2 · Pair this iPhone", done: !signer.device.isEmpty) }
+          footer: { Text("Once, with the PC. Keep Wi-Fi on: no VPN is needed.") }
     }
 
     @ViewBuilder private var certificates: some View {
         let signer = store.signer
         Section {
-            Button("Check development certificates", systemImage: "checkmark.seal") {
+            Button("Show certificates", systemImage: "checkmark.seal") {
                 perform { try await signer.inspectCertificates() }
             }
             if let report = signer.certificates {
@@ -196,7 +195,7 @@ struct PhoneSetup: View {
                 }
             }
         } header: { Text("Certificates") }
-          footer: { Text("This check is read-only. Another app’s certificate does not guarantee that its signing key is available to LunaStore.") }
+          footer: { Text("Read only: nothing is changed.") }
     }
 
     private func detect() {

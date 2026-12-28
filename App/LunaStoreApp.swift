@@ -28,7 +28,6 @@ struct LunaStoreApp: App {
                     .tint(.lunar)
                     .onChange(of: phase) { _, value in
                         if value == .active {
-                            store.vpn.detect()
                             if UserDefaults.standard.bool(forKey: "onboarded") {
                                 Task { await store.maintain(background: false) }
                             }
@@ -64,6 +63,11 @@ struct Home: View {
             Tab("Settings", systemImage: "gearshape.fill", value: 3) { SettingsView() }
         }
         .sensoryFeedback(.selection, trigger: store.selected)
+        #if targetEnvironment(simulator)
+        .sheet(isPresented: .constant(["help", "advanced", "history", "detail"].contains(Demo.screen))) {
+            NavigationStack { Demo() }
+        }
+        #endif
         .sheet(item: $model.review) { item in
             ReviewView(approval: item).interactiveDismissDisabled()
         }
@@ -99,3 +103,18 @@ struct Home: View {
         }
     }
 }
+
+#if targetEnvironment(simulator)
+private struct Demo: View {
+    static let screen = ProcessInfo.processInfo.environment["LUNA_TAB"] ?? ""
+    @Environment(Store.self) private var store
+    var body: some View {
+        switch Demo.screen {
+        case "help": HelpView()
+        case "advanced": AdvancedView()
+        case "history": ActivityView()
+        default: if let item = store.listings.first { ListingDetail(item: item) }
+        }
+    }
+}
+#endif

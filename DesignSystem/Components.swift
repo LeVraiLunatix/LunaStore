@@ -136,7 +136,7 @@ struct OperationBanner: View {
                 if let fraction = store.fraction {
                     ProgressView(value: fraction).accessibilityValue(Text(fraction, format: .percent))
                 }
-                Text("Keep LunaStore open until it finishes.").font(.caption2).foregroundStyle(.secondary)
+                Text("Keep LunaStore open.").font(.caption2).foregroundStyle(.secondary)
             }
             .padding(14)
             .glassEffect(in: .rect(cornerRadius: 22))
@@ -227,7 +227,7 @@ struct SelfUpdateCard: View {
             Button { Task { await store.prepare(item, quiet: true) } } label: {
                 Text("Update LunaStore").frame(maxWidth: .infinity)
             }.buttonStyle(.glassProminent).disabled(store.busy)
-            Explain(text: "LunaStore closes while it installs. Open it again a few seconds later.")
+            Explain(text: "LunaStore closes: open it again.")
         }.card()
     }
 }
@@ -242,8 +242,8 @@ struct ImportCard: View {
                     .frame(width: 48, height: 48).background(Color.lunar.opacity(0.12), in: .rect(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Install an IPA file").font(.headline)
-                    Text("Pick a file here, or share it to LunaStore from Files.")
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                    Text("From Files or iCloud Drive")
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)

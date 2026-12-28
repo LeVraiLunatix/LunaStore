@@ -9,19 +9,19 @@ struct MyAppsView: View {
                 if let item = store.ownUpdate { SelfUpdateCard(item: item) }
                 if store.signer.enabled { OwnCard() }
                 if !store.updates.isEmpty { UpdatesCard() }
-                SectionTitle(title: "Installed", detail: "Apps installed with LunaStore. A free signature lasts 7 days.")
+                SectionTitle(title: "Installed", detail: "A free signature lasts 7 days.")
                 if store.managed.isEmpty {
                     ContentUnavailableView {
                         Label("No apps yet", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Get an app from Home, or install an IPA file.")
+                        Text("Pick one on the Home tab.")
                     } actions: {
                         Button("Browse apps") { store.selected = 0 }.buttonStyle(.glassProminent)
                     }.card()
                 } else {
                     ForEach(store.managed) { app in AppCard(app: app) }
                     Button { Task { await store.refresh(store.managed) } } label: {
-                        Label("Renew all signatures", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                        Label("Renew all", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
                     }.buttonStyle(.glass).disabled(store.busy)
                 }
                 ImportCard { importing = true }
@@ -35,6 +35,7 @@ struct MyAppsView: View {
             }
             .page()
             .navigationTitle("My Apps")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar { Button("Install an IPA file", systemImage: "plus") { importing = true }.disabled(store.busy) }
             .refreshable { await store.sync(); await store.checkOwn() }
             .ipaImporter($importing)
@@ -78,7 +79,7 @@ private struct OwnCard: View {
                 }
             }
             if store.seed == nil {
-                Explain(text: "To renew LunaStore from here, install it once from the Windows window.")
+                Explain(text: "To renew it here, install it from the PC.")
             }
         }.card()
     }
@@ -186,20 +187,20 @@ struct ReviewView: View {
                 }.frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 12) {
                     if let source = item.listing {
-                        Explain(text: "Comes from the source “\(source.source)”.", symbol: "square.stack.3d.up")
+                        Explain(text: "Source: \(source.source)", symbol: "square.stack.3d.up")
                     } else {
-                        Explain(text: "Comes from a file you picked.", symbol: "doc")
+                        Explain(text: "A file you picked", symbol: "doc")
                     }
                     if approval.local != nil {
-                        Explain(text: "Your iPhone asks Apple for permission, signs the app and installs it. No computer needed.", symbol: "signature")
+                        Explain(text: "Signed and installed by this iPhone", symbol: "signature")
                     } else {
-                        Explain(text: "Your computer signs this app, then installs it.", symbol: "desktopcomputer")
+                        Explain(text: "Signed by your computer", symbol: "desktopcomputer")
                     }
-                    Explain(text: "Some features of the original app, like notifications or widgets sharing, may not work.", symbol: "puzzlepiece")
+                    Explain(text: "Notifications or widgets may not work", symbol: "puzzlepiece")
                     if item.listing?.latest.hash != nil {
-                        Explain(text: "The file matches the publisher’s checksum.", symbol: "checkmark.shield")
+                        Explain(text: "Verified against the publisher", symbol: "checkmark.shield")
                     } else {
-                        Explain(text: "No publisher checksum. Only install software you trust.", symbol: "exclamationmark.triangle")
+                        Explain(text: "Not verified: install with care", symbol: "exclamationmark.triangle")
                     }
                 }.card()
                 DisclosureGroup("Technical details") {

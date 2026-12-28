@@ -29,7 +29,7 @@ struct DiscoverView: View {
                     ImportCard { importing = true }
                 }
                 if !items.isEmpty {
-                    SectionTitle(title: "All apps", detail: "From your sources. Tap an app to learn more.")
+                    SectionTitle(title: "All apps", detail: "From your sources")
                     VStack(spacing: 0) {
                         ForEach(items) { item in
                             ListingRow(item: item)
@@ -42,7 +42,7 @@ struct DiscoverView: View {
                     ContentUnavailableView {
                         Label("No apps yet", systemImage: "moon.stars")
                     } description: {
-                        Text("Add a source to see its apps here.")
+                        Text("Add a source.")
                     } actions: {
                         Button("Add a source") { store.selected = 2 }.buttonStyle(.glassProminent)
                     }
@@ -50,6 +50,7 @@ struct DiscoverView: View {
             }
             .page()
             .navigationTitle("Home")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .searchable(text: $search, prompt: "App or developer")
             .refreshable { await store.sync(); await store.checkOwn() }
             .toolbar { Button("How it works", systemImage: "questionmark.circle") { help = true } }
@@ -70,16 +71,14 @@ private struct SetupCard: View {
         let signer = store.signer
         VStack(alignment: .leading, spacing: 12) {
             Text("Finish setting up").font(.title3.bold())
-            Text("Three things, once. After that your iPhone installs apps on its own.")
+            Text("Only once.")
                 .font(.subheadline).foregroundStyle(.secondary)
-            row("Sign in with your Apple Account", !signer.teams.isEmpty)
-            row("Turn on LocalDevVPN", store.vpn.available)
+            row("Sign in to your Apple Account", !signer.teams.isEmpty)
             row("Pair this iPhone over USB", !signer.device.isEmpty)
-            Button { store.showPhoneSetup = true } label: { Text("Continue setup").frame(maxWidth: .infinity) }
+            Button { store.showPhoneSetup = true } label: { Text("Continue").frame(maxWidth: .infinity) }
                 .buttonStyle(.glassProminent)
         }
         .card()
-        .onAppear { store.vpn.detect() }
     }
 
     private func row(_ text: LocalizedStringKey, _ done: Bool) -> some View {
@@ -102,8 +101,8 @@ private struct FeaturedCard: View {
                 HStack(spacing: 14) {
                     Icon(url: item.icon, size: 68)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(.title.bold())
-                        Text(item.developer).font(.subheadline).opacity(0.8)
+                        Text(item.name).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.7)
+                        if item.developer != item.name { Text(item.developer).font(.subheadline).opacity(0.8).lineLimit(1) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -165,9 +164,9 @@ struct ListingDetail: View {
                 }
             }
             VStack(alignment: .leading, spacing: 12) {
-                DisclosureGroup("Safety and technical details") {
+                DisclosureGroup("Safety and details") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Explain(text: "Only install apps from people you trust.", symbol: "exclamationmark.shield")
+                        Explain(text: "Only install apps you trust.", symbol: "exclamationmark.shield")
                         Text(item.origin).font(.caption).textSelection(.enabled)
                         if let minimum = item.latest.minimum { LabeledContent("Minimum iOS", value: minimum) }
                         if let hash = item.latest.hash { Text(hash).font(.caption.monospaced()).textSelection(.enabled) }

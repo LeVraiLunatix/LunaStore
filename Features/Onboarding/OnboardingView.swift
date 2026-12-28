@@ -21,19 +21,19 @@ struct OnboardingView: View {
                         VStack(spacing: 14) {
                             Image(systemName: "moon.stars.fill").font(.system(size: 54, weight: .medium))
                                 .foregroundStyle(.white).accessibilityHidden(true)
-                            Text("Welcome to LunaStore").font(.largeTitle.bold()).foregroundStyle(.white)
+                            Text(verbatim: "LunaStore").font(.largeTitle.bold()).foregroundStyle(.white)
                                 .multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                            Text("Your apps outside the App Store, installed from your iPhone.")
+                            Text("Your apps, outside the App Store")
                                 .foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity).padding(.horizontal, 20).padding(.vertical, 36)
                         .background(LinearGradient.night, in: .rect(cornerRadius: 32))
                         VStack(alignment: .leading, spacing: 20) {
-                            feature("square.and.arrow.down", "Install", "Apps from your sources, or your own IPA files.")
-                            feature("arrow.triangle.2.circlepath", "Stay up to date", "New versions and signatures are handled for you.")
-                            feature("iphone", "On your own", "A computer is only needed the first time.")
+                            feature("square.and.arrow.down", "Install", "From a source or an IPA file.")
+                            feature("arrow.triangle.2.circlepath", "Stay up to date", "New versions install by themselves.")
+                            feature("iphone", "No computer", "The PC is only used once.")
                         }.card()
-                        Text("LunaStore starts with the Sona and Drivecord sources. Your iPhone contacts their public repositories.")
+                        Text("Included sources: Sona and Drivecord.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }.padding(20)
                 }
@@ -41,7 +41,7 @@ struct OnboardingView: View {
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 10) {
                         Button { store.signer.enabled = true; setup = true } label: {
-                            Text("Start setup").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
+                            Text("Get started").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
                         }.buttonStyle(.glassProminent)
                         Button("Look around first") { onboarded = true }.font(.subheadline)
                     }.padding(.horizontal, 24).padding(.bottom, 8)

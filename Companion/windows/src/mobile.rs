@@ -2,6 +2,8 @@
 #![allow(unused_imports)]
 include!("main.rs");
 
+mod direct;
+
 use base64::Engine as _;
 use idevice::{
     RsdService,
@@ -18,8 +20,55 @@ use std::{
 };
 use tokio::net::TcpStream;
 
-// Restrict all developer connections to the local VPN's device endpoint.
-async fn local_link(req: &Value) -> Result<((AdapterHandle, RsdHandshake), IdeviceInfo)> {
+enum Link {
+    Direct(direct::Direct),
+    Tunnel(AdapterHandle, RsdHandshake),
+}
+
+/// Without a VPN when possible, through LocalDevVPN when the direct way does not answer.
+async fn local_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
+    let classic = match req["classic"].as_str() {
+        Some(text) => Some(Zeroizing::new(
+            base64::engine::general_purpose::STANDARD
+                .decode(text)
+                .map_err(|_| "pair")?,
+        )),
+        None => None,
+    };
+    if let Some(pairing) = &classic {
+        if let Some(found) = direct_link(req, pairing).await {
+            return Ok(found);
+        }
+    }
+    tunnel_link(req)
+        .await
+        .map_err(|e| if classic.is_some() && e == "vpn" { "direct" } else { e })
+}
+
+async fn direct_link(req: &Value, pairing: &[u8]) -> Option<(Link, IdeviceInfo)> {
+    let hosts = req["hosts"].as_array()?;
+    // Kept in the app's container so a failure can be read over USB. No keys in it.
+    let mut trace = String::new();
+    for host in hosts.iter().filter_map(Value::as_str).filter_map(direct::usable).take(4) {
+        let provider = direct::Direct { host, pairing: pairing.to_vec() };
+        match tokio::time::timeout(Duration::from_secs(12), IdeviceInfo::from_device(&provider)).await {
+            Ok(Ok(info)) => {
+                trace.push_str(&format!("{host}: ok, iOS answered\n"));
+                let _ = std::fs::write(std::env::temp_dir().join("LunaDirect.txt"), &trace);
+                return Some((Link::Direct(provider), info));
+            }
+            Ok(Err(error)) => trace.push_str(&format!("{host}: {error:?}\n")),
+            Err(_) => trace.push_str(&format!("{host}: no answer\n")),
+        }
+    }
+    if trace.is_empty() {
+        trace.push_str("no Wi-Fi or hotspot address\n");
+    }
+    let _ = std::fs::write(std::env::temp_dir().join("LunaDirect.txt"), &trace);
+    None
+}
+
+async fn tunnel_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
     let raw = Zeroizing::new(
         base64::engine::general_purpose::STANDARD
             .decode(field(req, "pair")?)
@@ -77,7 +126,7 @@ async fn local_link(req: &Value) -> Result<((AdapterHandle, RsdHandshake), Idevi
         .ok_or("device")?
         .to_owned();
     Ok((
-        (link, services),
+        Link::Tunnel(link, services),
         IdeviceInfo::new("LunaStore iPhone".into(), udid, version),
     ))
 }

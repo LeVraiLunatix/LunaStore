@@ -64,5 +64,10 @@ PY
 capture 04-mes-apps 1 light
 capture 05-reglages 3 light
 capture 06-configuration setup light
-capture 07-accueil-sombre 0 dark
-capture 08-mes-apps-sombre 1 dark
+capture 07-fiche detail light
+capture 08-ajouter-source add light
+capture 09-aide help light
+capture 10-avance advanced light
+capture 11-historique history light
+capture 12-accueil-sombre 0 dark
+capture 13-mes-apps-sombre 1 dark

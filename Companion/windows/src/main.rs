@@ -513,13 +513,23 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     sign_bundle(&path, &settings).map_err(|_| "sign")?;
     send(json!({"stage":"install"}));
     #[cfg(feature = "mobile")]
-    let mut proxy = {
-        isideload::sideload::install::install_app_rsd(&mut link.0, &mut link.1, &path, |_| {})
-            .await
-            .map_err(|_| "install")?;
-        InstallationProxyClient::connect_rsd(&mut link.0, &mut link.1)
-            .await
-            .map_err(|_| "lookup")?
+    let mut proxy = match &mut link {
+        Link::Direct(provider) => {
+            isideload::sideload::install::install_app(provider, &path, |_| {})
+                .await
+                .map_err(|_| "install")?;
+            InstallationProxyClient::connect(provider)
+                .await
+                .map_err(|_| "lookup")?
+        }
+        Link::Tunnel(link, services) => {
+            isideload::sideload::install::install_app_rsd(link, services, &path, |_| {})
+                .await
+                .map_err(|_| "install")?;
+            InstallationProxyClient::connect_rsd(link, services)
+                .await
+                .map_err(|_| "lookup")?
+        }
     };
     #[cfg(not(feature = "mobile"))]
     let mut proxy = {
@@ -637,6 +647,22 @@ async fn provision_phone(id: &str, code: &str) -> Result<Value> {
         .connect(&mut keys, async || "000000".to_owned())
         .await
         .map_err(|_| "remote")?;
+    // The record Apple's software already holds for this trusted computer, for the VPN-free way.
+    let mut record = idevice::usbmuxd::UsbmuxdConnection::default()
+        .await
+        .map_err(|_| "usb")?
+        .get_pair_record(id)
+        .await
+        .map_err(|_| "trust")?;
+    enable_wireless(&provider).await;
+    record.udid = Some(id.to_owned());
+    let classic = Zeroizing::new(record.serialize().map_err(|_| "trust")?);
+    let mut f = container
+        .open("tmp/LunaClassic.plist", AfcFopenMode::WrOnly)
+        .await
+        .map_err(|_| "container")?;
+    f.write_entire(&classic).await.map_err(|_| "container")?;
+    f.close().await.map_err(|_| "container")?;
     let data = Zeroizing::new(keys.to_bytes());
     let path = "tmp/LunaPair.plist";
     let pending = "tmp/LunaPair.pending";
@@ -652,6 +678,27 @@ async fn provision_phone(id: &str, code: &str) -> Result<Value> {
         .await
         .map_err(|_| "container")?;
     Ok(json!(true))
+}
+
+/// Lets lockdownd accept connections that do not come from the cable. Best effort: the phone says
+/// so when it still refuses.
+#[cfg(not(feature = "mobile"))]
+async fn enable_wireless(provider: &UsbmuxdProvider) {
+    use idevice::{lockdown::LockdownClient, provider::IdeviceProvider as _};
+    let Ok(mut lockdown) = LockdownClient::connect(provider).await else {
+        return;
+    };
+    let Ok(pairing) = provider.get_pairing_file().await else {
+        return;
+    };
+    if lockdown.start_session(&pairing).await.is_err() {
+        return;
+    }
+    for key in ["EnableWifiDebugging", "EnableWifiConnections"] {
+        let _ = lockdown
+            .set_value(key, true.into(), Some("com.apple.mobile.wireless_lockdown"))
+            .await;
+    }
 }
 
 #[cfg(not(feature = "mobile"))]

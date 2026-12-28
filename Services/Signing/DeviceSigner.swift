@@ -26,14 +26,19 @@ private enum NativeEngine {
 }
 
 private enum DeviceKeys {
-    static func query() -> [String: Any] {
+    /// RemotePairing, for the way through LocalDevVPN.
+    static let remote = "local-remote-pairing"
+    /// The classic pairing record, for the direct way.
+    static let classic = "local-lockdown-pairing"
+
+    static func query(_ account: String) -> [String: Any] {
         var q = Keychain.query()
-        q[kSecAttrAccount as String] = "local-remote-pairing"
+        q[kSecAttrAccount as String] = account
         return q
     }
 
-    static func load() throws -> Data {
-        var q = query()
+    static func load(_ account: String = remote) throws -> Data {
+        var q = query(account)
         q[kSecReturnData as String] = true
         var item: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let bytes = item as? Data else {
@@ -42,8 +47,8 @@ private enum DeviceKeys {
         return bytes
     }
 
-    static func store(_ data: Data) throws {
-        let q = query()
+    static func store(_ data: Data, _ account: String = remote) throws {
+        let q = query(account)
         let attributes: [String: Any] = [kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
         var status = SecItemUpdate(q as CFDictionary, attributes as CFDictionary)
@@ -54,9 +59,31 @@ private enum DeviceKeys {
     }
 
     static func clear() throws {
-        let status = SecItemDelete(query() as CFDictionary)
-        try check(status == errSecSuccess || status == errSecItemNotFound, "Keychain \(status)")
+        for account in [remote, classic] {
+            let status = SecItemDelete(query(account) as CFDictionary)
+            try check(status == errSecSuccess || status == errSecItemNotFound, "Keychain \(status)")
+        }
     }
+}
+
+/// This iPhone's own addresses on Wi-Fi or Personal Hotspot: cellular and VPN links are point to point.
+private func localAddresses() -> [String] {
+    var first: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&first) == 0 else { return [] }
+    defer { freeifaddrs(first) }
+    var found = [String]()
+    var next = first
+    while let item = next?.pointee {
+        next = item.ifa_next
+        let flags = Int32(item.ifa_flags)
+        guard flags & IFF_UP != 0, flags & (IFF_LOOPBACK | IFF_POINTOPOINT) == 0,
+              let address = item.ifa_addr, address.pointee.sa_family == UInt8(AF_INET) else { continue }
+        var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        if getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 {
+            found.append(String(decoding: text.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
+        }
+    }
+    return found
 }
 
 struct SigningTeam: Decodable, Identifiable {
@@ -118,6 +145,8 @@ final class DeviceSigner {
     var prompt = ""
     var numbers = [NumberOption]()
     var hasKeys = (try? DeviceKeys.load()) != nil
+    /// Paired in the way that needs no VPN.
+    var direct = (try? DeviceKeys.load(DeviceKeys.classic)) != nil
     var ready: Bool { hasKeys && !device.isEmpty && teams.contains { $0.team == team } }
     var received: URL { URL.temporaryDirectory.appending(path: "LunaPair.plist") }
     struct NumberOption: Identifiable, Decodable { let id: Int; let suffix: String? }
@@ -130,7 +159,7 @@ final class DeviceSigner {
     private func reason(_ code: String) -> String {
         switch code {
         case "pair": String(localized: "Invalid or expired RemotePairing file. Pair again over USB.")
-        case "port", "vpn", "rsd", "tunnel", "timeout": String(localized: "Check Wi-Fi, LocalDevVPN and the RemotePairing port.") + " · \(code)"
+        case "direct", "port", "vpn", "rsd", "tunnel", "timeout": String(localized: "This iPhone does not answer. Turn on Wi-Fi and try again, or pair it again.") + " · \(code)"
         case "locked": String(localized: "Apple locked this account. Stop retrying: each attempt extends the lock. Unlock it at iforgot.apple.com, wait a few minutes, then sign in once.")
         case "rate": String(localized: "Apple is limiting sign-in attempts. Wait at least 30 minutes before trying again.")
         case "password": String(localized: "Apple rejected the Apple Account or password. Check them at account.apple.com before trying again, without repeating.")
@@ -195,15 +224,39 @@ final class DeviceSigner {
         } else {
             record = try DeviceKeys.load()
         }
-        guard let id: String = try await call(["op":"local", "pair":record.base64EncodedString(), "port":port]) else {
-            throw StoreError.invalid("RemotePairing")
-        }
         if let input {
+            // Kept before the test, so a failed test does not mean pairing again.
             try DeviceKeys.store(record)
             hasKeys = true
-            if input == received { try FileManager.default.removeItem(at: input); endUSB() }
+            if input == received { try adoptClassic() }
         }
+        guard let id: String = try await call(link(record).merging(["op":"local"]) { $1 }) else {
+            throw StoreError.invalid("RemotePairing")
+        }
+        if input == received { try? FileManager.default.removeItem(at: received); endUSB() }
         device = id
+    }
+
+    private func adoptClassic() throws {
+        let file = URL.temporaryDirectory.appending(path: "LunaClassic.plist")
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        defer { try? FileManager.default.removeItem(at: file) }
+        let info = try file.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+        try check(info.isRegularFile == true && info.isSymbolicLink != true &&
+                  (1...524288).contains(info.fileSize ?? 0), "Pairing file")
+        let data = try Data(contentsOf: file)
+        let keys = ["HostID", "SystemBUID", "HostCertificate", "HostPrivateKey", "DeviceCertificate", "RootCertificate"]
+        guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              keys.allSatisfy({ plist[$0] != nil }) else { throw StoreError.invalid(reason("pair")) }
+        try DeviceKeys.store(data, DeviceKeys.classic)
+        direct = true
+    }
+
+    /// What the engine needs to reach this iPhone, direct first.
+    private func link(_ record: Data) -> [String: Any] {
+        var out: [String: Any] = ["pair":record.base64EncodedString(), "port":port, "hosts":localAddresses()]
+        if let classic = try? DeviceKeys.load(DeviceKeys.classic) { out["classic"] = classic.base64EncodedString() }
+        return out
     }
 
     func login(_ input: [String: Any]) async throws {
@@ -259,13 +312,14 @@ final class DeviceSigner {
         if FileManager.default.fileExists(atPath: received.path) { try FileManager.default.removeItem(at: received) }
         device = ""
         hasKeys = false
+        direct = false
     }
 
     func install(_ plan: LocalPlan, stage: @escaping (String) -> Void) async throws -> Receipt {
         try check(ready && plan.job.team == team && plan.device == device && prompt.isEmpty, "Signing identity changed")
-        let payload: [String: Any] = ["op":"install", "pair":try DeviceKeys.load().base64EncodedString(),
-            "device":device, "port":port, "team":team, "path":plan.app.path, "targets":plan.job.parts.map(\.target),
-            "selfRenewal":plan.job.parts.first?.original == "app.lunastore.lunastore" && plan.job.parts.first?.target == Bundle.main.bundleIdentifier]
+        let payload = link(try DeviceKeys.load()).merging(["op":"install",
+            "device":device, "team":team, "path":plan.app.path, "targets":plan.job.parts.map(\.target),
+            "selfRenewal":plan.job.parts.first?.original == "app.lunastore.lunastore" && plan.job.parts.first?.target == Bundle.main.bundleIdentifier]) { $1 }
         guard let receipt: Receipt = try await call(payload, stage: stage) else { throw StoreError.invalid("Receipt") }
         try check(receipt.team == team && receipt.profiles.map(\.id) == plan.job.parts.map(\.target)
                   && receipt.profiles.allSatisfy { $0.expiry > Date.now.timeIntervalSince1970 && $0.certificate.validDigest },

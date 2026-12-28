@@ -23,6 +23,7 @@ isideload = { version = "=1.0.2", default-features = false, features = ["install
 idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp", "house_arrest"] }
 apple-codesign-quick = "=0.2.0"
 tokio = { version = "1", features = ["macros","rt-multi-thread","time","net"] }
+socket2 = { version = "0.6", features = ["all"] }
 plist = "1"
 serde_json = "1"
 rustls = { version = "0.23", default-features = false, features = ["ring","std","tls12"] }
@@ -41,6 +42,9 @@ isideload = { version = "=1.0.2", features = ["keyring-storage"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 security-framework = "3"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+libc = "0.2"
 
 [profile.release]
 opt-level = "s"

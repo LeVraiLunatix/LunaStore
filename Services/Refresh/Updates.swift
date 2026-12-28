@@ -21,7 +21,7 @@ extension Store {
     /// Reloads stale sources, then installs new versions if the iPhone is able to.
     /// LunaStore itself is only replaced in the background: installing it closes the app.
     func maintain(background: Bool) async {
-        // Pairing is checked again here: LocalDevVPN may have been turned on since launch.
+        // Checked again here: Wi-Fi may have been turned on since launch.
         if signer.enabled && !signer.working && signer.hasKeys && signer.device.isEmpty && !signer.teams.isEmpty {
             try? await signer.verify()
         }
@@ -30,11 +30,7 @@ extension Store {
         guard UserDefaults.standard.bool(forKey: "autoUpdate"), !busy else { return }
         let pending = updates + (background ? [ownUpdate].compactMap { $0 } : [])
         guard !pending.isEmpty else { return }
-        var able = true
-        if signer.enabled {
-            if signer.ready { able = await vpn.reachable() } else { able = false }
-        }
-        if able {
+        if !signer.enabled || signer.ready {
             for item in pending {
                 guard !Task.isCancelled else { break }
                 // One try per version and per launch, so a failing app is not downloaded over and over.

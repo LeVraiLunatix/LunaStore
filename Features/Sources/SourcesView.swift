@@ -11,10 +11,14 @@ struct SourcesView: View {
                     ForEach(store.sources) { source in row(source) }
                     Button("Add a source", systemImage: "plus.circle.fill") { adding = true }
                 } footer: {
-                    Text("A source is a list of apps published by a developer. LunaStore reads it to show the apps and find new versions. Swipe a source to remove it.")
+                    Text("A source lists a developer’s apps. Swipe to remove one.")
                 }
             }
             .navigationTitle("Sources")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            #if targetEnvironment(simulator)
+            .onAppear { adding = ProcessInfo.processInfo.environment["LUNA_TAB"] == "add" }
+            #endif
             .refreshable { await store.sync() }
             .toolbar {
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.sync() } }
@@ -68,10 +72,10 @@ struct SourcesView: View {
                 } header: {
                     Text("Source address")
                 } footer: {
-                    Text("Paste the address given by the developer. It starts with https and often ends with source.json or apps.json. AltStore and SideStore sources work.")
+                    Text("The developer gives this address. AltStore and SideStore sources work.")
                 }
                 Section {
-                    Explain(text: "A source can distribute malicious software. Only add people you trust.", symbol: "exclamationmark.shield")
+                    Explain(text: "Only add sources you trust.", symbol: "exclamationmark.shield")
                 }
                 Button {
                     let url = input
