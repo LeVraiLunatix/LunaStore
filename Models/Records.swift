@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 @Model
-final class Repository {
+final class Repository: Identifiable {
     @Attribute(.unique) var origin: String
     var payload: Data?
     var issue: String?
@@ -23,7 +23,7 @@ final class Repository {
 }
 
 @Model
-final class Tracked {
+final class Tracked: Identifiable {
     @Attribute(.unique) var bundle: String
     var installed: Date
     var refreshed: Date
@@ -58,7 +58,7 @@ struct Pending: Codable, Sendable {
 }
 
 @Model
-final class Event {
+final class Event: Identifiable {
     var started: Date
     var label: String
     var action: String
