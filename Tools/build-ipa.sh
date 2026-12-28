@@ -18,7 +18,7 @@ stage="$(mktemp -d "$root/export.XXXXXXXX")"
 mkdir -p "$stage/Payload"
 xcodebuild -project LunaStore.xcodeproj -scheme LunaStore -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$root/Derived" \
-    PRODUCT_BUNDLE_IDENTIFIER="$bundle" CODE_SIGNING_ALLOWED=NO \
+    PRODUCT_BUNDLE_IDENTIFIER="$bundle" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER:-1}" \
     SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) LUNA_MOBILE' \
     OTHER_LDFLAGS="\$(inherited) \"$library\" -framework SystemConfiguration -framework Security -framework CoreFoundation -framework Foundation -lc++ -lz -liconv" build
 ditto "$root/Derived/Build/Products/Release-iphoneos/LunaStore.app" "$stage/Payload/LunaStore.app"
@@ -32,7 +32,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert struct.unpack_from("<II", executable) == (0xfeedfacf, 0x0100000c)
     assert all(value in executable for value in (b"mac-ani.jkcoxson.com", b"LunaStore.Development", b"RemotePairing"))
     fr = plistlib.loads(archive.read(root + "fr.lproj/Localizable.strings"))
-    assert fr["Discover"] == "Découvrir" and fr["Sign on iPhone"] == "Signer sur l’iPhone"
+    assert fr["Home"] == "Accueil" and fr["Sign on iPhone"] == "Signer sur l’iPhone"
     assert root + "LunaSeed.ipa" not in archive.namelist()
 PY
 shasum -a 256 "$root/LunaStore.ipa"

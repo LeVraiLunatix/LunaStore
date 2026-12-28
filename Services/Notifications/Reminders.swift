@@ -8,6 +8,16 @@ enum Reminders {
         try check(granted, String(localized: "Allow notifications in iOS Settings."))
     }
 
+    static func notify(_ title: String, _ body: String) async {
+        guard UserDefaults.standard.bool(forKey: "alerts") else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        try? await UNUserNotificationCenter.current()
+            .add(UNNotificationRequest(identifier: "news." + title, content: content, trigger: nil))
+    }
+
     static func set(id: String, name: String, expiry: Date) async throws {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [id])
@@ -27,7 +37,9 @@ enum Scheduler {
     static func update(_ dates: [Date], retry: Bool) throws {
         let scheduler = BGTaskScheduler.shared
         scheduler.cancel(taskRequestWithIdentifier: id)
-        guard UserDefaults.standard.bool(forKey: "autoRefresh"), !dates.isEmpty || retry else { return }
+        let renewing = UserDefaults.standard.bool(forKey: "autoRefresh")
+        // With automatic updates, iOS is also asked to wake LunaStore when nothing expires.
+        guard UserDefaults.standard.bool(forKey: "autoUpdate") || (renewing && (!dates.isEmpty || retry)) else { return }
         let request = BGAppRefreshTaskRequest(identifier: id)
         request.earliestBeginDate = RefreshPolicy.next(dates, retry: retry)
         try scheduler.submit(request)

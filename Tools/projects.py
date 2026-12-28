@@ -68,7 +68,7 @@ def project(base, name, seed):
                 settings = dict(CODE_SIGN_STYLE="Automatic", PRODUCT_NAME=name,
                                 PRODUCT_BUNDLE_IDENTIFIER="app.lunastore."+name.lower(),
                                 TARGETED_DEVICE_FAMILY="1", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
-                                GENERATE_INFOPLIST_FILE="YES", MARKETING_VERSION="1.0", CURRENT_PROJECT_VERSION="1")
+                                GENERATE_INFOPLIST_FILE="YES", MARKETING_VERSION="2.0", CURRENT_PROJECT_VERSION="1")
                 if not seed:
                     settings.update(INFOPLIST_FILE="Resources/Info.plist", ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon",
                                     INFOPLIST_KEY_UILaunchScreen_Generation="YES",
@@ -128,5 +128,12 @@ if __name__ == "__main__":
         "NSCameraUsageDescription": "Scan the private pairing QR code on your computer.",
         "NSLocalNetworkUsageDescription": "Connect to your paired computer and test local developer services.",
         "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
-        "UIRequiredDeviceCapabilities": ["arm64"]
+        "UIRequiredDeviceCapabilities": ["arm64"],
+        # "Open with LunaStore" for IPA files in Files and share sheets.
+        "CFBundleDocumentTypes": [{"CFBundleTypeName": "IPA", "CFBundleTypeRole": "Viewer",
+                                   "LSHandlerRank": "Alternate", "LSItemContentTypes": ["com.apple.itunes.ipa"]}],
+        "UTImportedTypeDeclarations": [{"UTTypeIdentifier": "com.apple.itunes.ipa", "UTTypeDescription": "IPA",
+                                        "UTTypeConformsTo": ["public.data"],
+                                        "UTTypeTagSpecification": {"public.filename-extension": ["ipa"]}}],
+        "LSSupportsOpeningDocumentsInPlace": False
     }))

@@ -23,25 +23,32 @@ final class Store {
     var waiting = [String]()
     var draining = false
     var retry = false
+    var own: Listing?
+    var attempted = Set<String>()
+    let ownExpiry = LocalPlan.profile()?["ExpirationDate"] as? Date
     let vpn = LocalDevVPNManager()
     let signer = DeviceSigner()
     private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LunaStore", category: "Store")
     var busy: Bool { active != nil || draining }
-    var listings: [Listing] { sources.flatMap { $0.feed?.apps ?? [] } }
+    var listings: [Listing] { sources.flatMap { $0.feed?.apps ?? [] }.filter { $0.bundle != Store.ownBundle } }
 
     init() throws {
+        UserDefaults.standard.register(defaults: ["autoUpdate": true, "autoRefresh": true])
         container = try ModelContainer(for: Repository.self, Tracked.self, Event.self)
         #if targetEnvironment(simulator)
         if let screen = ProcessInfo.processInfo.environment["LUNA_TAB"] {
             UserDefaults.standard.set(screen != "welcome", forKey: "onboarded")
-            if let tab = Int(screen), (0...4).contains(tab) { selected = tab }
+            if let tab = Int(screen), (0...3).contains(tab) { selected = tab }
+            showPhoneSetup = screen == "setup"
         }
         #endif
         sources = try context.fetch(FetchDescriptor<Repository>(sortBy: [SortDescriptor(\.origin)]))
         apps = try context.fetch(FetchDescriptor<Tracked>(sortBy: [SortDescriptor(\.expiry)]))
         events = try context.fetch(FetchDescriptor<Event>(sortBy: [SortDescriptor(\.started, order: .reverse)]))
         for event in events where event.outcome == "running" {
-            event.outcome = "interrupted"
+            let replaced = event.label == "LunaStore"
+                && UserDefaults.standard.string(forKey: "selfTarget") == Store.version + "/" + Store.build
+            event.outcome = replaced ? "done" : "interrupted"
         }
         if !UserDefaults.standard.bool(forKey: "seeded") {
             for origin in Catalog.defaults where !sources.contains(where: { $0.origin == origin }) {
@@ -155,15 +162,24 @@ final class Store {
             UserDefaults.standard.set(enable, forKey: "alerts")
             if !enable { UNUserNotificationCenter.current().removeAllPendingNotificationRequests() }
             else {
-                for app in apps {
+                for app in managed {
                     try await Reminders.set(id: app.bundle, name: app.record?.name ?? app.bundle, expiry: app.expiry)
                 }
+                await remindOwn()
             }
         } catch { report(error) }
     }
 
+    /// If LunaStore's own signature runs out, nothing else can renew: warn about it too.
+    func remindOwn() async {
+        guard let ownExpiry else { return }
+        do { try await Reminders.set(id: Store.ownBundle, name: "LunaStore", expiry: ownExpiry) }
+        catch { report(error) }
+    }
+
     func schedule() {
-        do { try Scheduler.update(apps.map(\.expiry), retry: retry || events.contains { $0.pending != nil }) }
+        let dates = managed.map(\.expiry) + [ownExpiry].compactMap { $0 }
+        do { try Scheduler.update(dates, retry: retry || events.contains { $0.pending != nil }) }
         catch { report(error) }
     }
 

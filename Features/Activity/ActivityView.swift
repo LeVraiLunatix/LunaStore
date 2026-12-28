@@ -3,7 +3,6 @@ import SwiftUI
 struct ActivityView: View {
     @Environment(Store.self) var store
     var body: some View {
-        NavigationStack {
             List {
                 if !store.waiting.isEmpty {
                     Section("Queued") { Tags(values: store.waiting) }
@@ -24,17 +23,16 @@ struct ActivityView: View {
                                     Text(LocalizedStringKey(event.outcome))
                                 }.font(.subheadline)
                                 Text(event.started.formatted()).font(.caption).foregroundStyle(.secondary)
-                                if store.active === event { OperationProgress() }
+                                if store.active === event { Text(stepTitle(store.stage)).font(.caption) }
                             }
                         }.padding(.vertical, 4)
                     }
                 }
             }
             .overlay {
-                if store.events.isEmpty { ContentUnavailableView("No activity", systemImage: "waveform.path.ecg") }
+                if store.events.isEmpty { ContentUnavailableView("Nothing yet", systemImage: "clock.arrow.circlepath") }
             }
-            .navigationTitle("Activity")
-        }
+            .navigationTitle("History")
     }
 }
 
@@ -47,10 +45,10 @@ struct EventDetails: View {
             Text(event.started.formatted())
             Section("Steps") {
                 ForEach(Array(event.stages.enumerated()), id: \.offset) { _, step in
-                    Text(LocalizedStringKey(step))
+                    Text(stepTitle(step))
                 }
             }
-            if store.active === event { OperationProgress() }
+            if store.active === event { ProgressView() }
             if let issue = event.issue { Text(issue).font(.footnote.monospaced()).textSelection(.enabled) }
             if event.pending != nil {
                 Button("Check result") { Task { await store.recover(event) } }.disabled(store.busy)

@@ -7,6 +7,16 @@ struct LocalPlan: Sendable {
     let job: Job
     let device: String
     func clear() { try? FileManager.default.removeItem(at: root) }
+
+    /// The provisioning profile LunaStore was installed with.
+    static func profile() -> [String: Any]? {
+        guard let file = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let bytes = try? Data(contentsOf: file), bytes.count < 4_194_304,
+              let start = bytes.range(of: Data("<?xml".utf8)), let end = bytes.range(of: Data("</plist>".utf8)),
+              end.upperBound > start.lowerBound else { return nil }
+        return try? PropertyListSerialization.propertyList(from: bytes[start.lowerBound..<end.upperBound], format: nil)
+            as? [String: Any]
+    }
 }
 
 extension ArchiveVault {
@@ -51,19 +61,20 @@ extension ArchiveVault {
         let own = "app.lunastore.lunastore"
         var renewalID: String?
         if original.lowercased() == own || current == prefix + original.lowercased() {
-            guard original == own, candidate.listing == nil, let identifier, identifier.lowercased().contains("lunastore"),
-                  let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
-                  let bytes = try? Data(contentsOf: profile), bytes.count < 4_194_304,
-                  let start = bytes.range(of: Data("<?xml".utf8)), let end = bytes.range(of: Data("</plist>".utf8)),
-                  end.upperBound > start.lowerBound,
-                  let plist = try PropertyListSerialization.propertyList(from: bytes[start.lowerBound..<end.upperBound], format: nil) as? [String:Any],
-                  let ids = plist["TeamIdentifier"] as? [String], ids.contains(team),
-                  let seed = Bundle.main.url(forResource: "LunaSeed", withExtension: "ipa"),
-                  try SHA256.hash(data: Data(contentsOf: seed, options: .mappedIfSafe)).hex == candidate.digest else {
+            // Only the copy this install came from, or a newer one from LunaStore's own releases
+            // whose published checksum matches.
+            let official = candidate.listing?.origin == Catalog.own
+            let source = official ? candidate.file : Bundle.main.url(forResource: "LunaSeed", withExtension: "ipa")
+            let expected = official ? candidate.listing?.latest.hash
+                : source.flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }.map { SHA256.hash(data: $0).hex }
+            guard original == own, candidate.listing == nil || official,
+                  let identifier, identifier.lowercased().contains("lunastore"),
+                  let ids = LocalPlan.profile()?["TeamIdentifier"] as? [String], ids.contains(team),
+                  let source, expected == candidate.digest else {
                 throw StoreError.invalid(String(localized: "Renew with the original IPA and the team that installed LunaStore."))
             }
             renewalID = identifier
-            try fm.copyItem(at: seed, to: app.appending(path: "LunaSeed.ipa"))
+            try fm.copyItem(at: source, to: app.appending(path: "LunaSeed.ipa"))
         }
 
         var parts = [Component]()

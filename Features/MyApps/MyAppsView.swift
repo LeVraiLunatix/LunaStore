@@ -1,87 +1,119 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct MyAppsView: View {
     @Environment(Store.self) var store
     @State private var importing = false
     var body: some View {
         NavigationStack {
-            List {
-                if store.signer.enabled {
-                    Section {
-                        NavigationLink { PhoneSetup() } label: { Label("Sign on iPhone", systemImage: "iphone") }
-                        if let seed = Bundle.main.url(forResource: "LunaSeed", withExtension: "ipa") {
-                            Button("Renew LunaStore", systemImage: "arrow.triangle.2.circlepath") {
-                                Task { await store.prepare(input: seed) }
-                            }.disabled(store.busy)
-                        }
-                    } footer: { Text("Keep Wi-Fi and LocalDevVPN connected. No computer needed.") }
-                }
-                if store.apps.isEmpty {
+            VStack(spacing: 16) {
+                if let item = store.ownUpdate { SelfUpdateCard(item: item) }
+                if store.signer.enabled { OwnCard() }
+                if !store.updates.isEmpty { UpdatesCard() }
+                SectionTitle(title: "Installed", detail: "Apps installed with LunaStore. A free signature lasts 7 days.")
+                if store.managed.isEmpty {
                     ContentUnavailableView {
-                        Label("No managed apps", systemImage: "square.grid.2x2")
+                        Label("No apps yet", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Only confirmed installations appear here.")
+                        Text("Get an app from Home, or install an IPA file.")
                     } actions: {
-                        Button("Import IPA") { importing = true }.disabled(store.busy)
-                    }
+                        Button("Browse apps") { store.selected = 0 }.buttonStyle(.glassProminent)
+                    }.card()
                 } else {
-                    Button("Refresh all", systemImage: "arrow.triangle.2.circlepath") {
-                        Task { await store.refresh(store.apps) }
-                    }.disabled(store.busy)
+                    ForEach(store.managed) { app in AppCard(app: app) }
+                    Button { Task { await store.refresh(store.managed) } } label: {
+                        Label("Renew all signatures", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                    }.buttonStyle(.glass).disabled(store.busy)
                 }
-                if store.active != nil { OperationProgress() }
-                ForEach(store.apps) { app in
-                    if let data = app.record {
-                        Section {
-                            NavigationLink {
-                                TechnicalView(app: app)
-                            } label: {
-                                HStack(spacing: 14) {
-                                    Icon(url: data.icon)
-                                    VStack(alignment: .leading) {
-                                        Text(data.name).font(.headline)
-                                        Text(data.version).font(.caption).foregroundStyle(.secondary)
-                                        Text(app.bundle).font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                }
+                ImportCard { importing = true }
+                NavigationLink { ActivityView() } label: {
+                    HStack {
+                        Label("History", systemImage: "clock.arrow.circlepath")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                    }.card()
+                }.buttonStyle(.plain)
+            }
+            .page()
+            .navigationTitle("My Apps")
+            .toolbar { Button("Install an IPA file", systemImage: "plus") { importing = true }.disabled(store.busy) }
+            .refreshable { await store.sync(); await store.checkOwn() }
+            .ipaImporter($importing)
+            .operationBanner()
+        }
+    }
+}
+
+private struct ExpiryLabel: View {
+    let expiry: Date
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let days = max(0, Int(ceil(expiry.timeIntervalSince(context.date) / 86400)))
+            Label {
+                if days == 0 { Text("Expired") } else { Text("Signed for \(days) more days") }
+            } icon: {
+                Image(systemName: days <= 2 ? "clock.badge.exclamationmark" : "checkmark.seal.fill")
+            }
+            .font(.caption.bold())
+            .foregroundStyle(days <= 2 ? Color.orange : Color.green)
+        }
+    }
+}
+
+private struct OwnCard: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                Image(systemName: "moon.stars.fill").font(.title2).foregroundStyle(.white)
+                    .frame(width: 56, height: 56).background(LinearGradient.night, in: .rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("LunaStore").font(.headline)
+                    Text("Version \(Store.version) (\(Store.build))").font(.caption).foregroundStyle(.secondary)
+                    if let expiry = store.ownExpiry { ExpiryLabel(expiry: expiry) }
+                }
+                Spacer(minLength: 0)
+                if let seed = store.seed {
+                    Button("Renew") { Task { await store.prepare(input: seed, quiet: true) } }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(store.busy)
+                }
+            }
+            if store.seed == nil {
+                Explain(text: "To renew LunaStore from here, install it once from the Windows window.")
+            }
+        }.card()
+    }
+}
+
+private struct AppCard: View {
+    @Environment(Store.self) var store
+    let app: Tracked
+    var body: some View {
+        if let data = app.record {
+            VStack(spacing: 10) {
+                HStack(spacing: 14) {
+                    NavigationLink { TechnicalView(app: app) } label: {
+                        HStack(spacing: 14) {
+                            Icon(url: data.icon)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(data.name).font(.headline)
+                                Text(data.version).font(.caption).foregroundStyle(.secondary)
+                                ExpiryLabel(expiry: app.expiry)
                             }
-                            TimelineView(.periodic(from: .now, by: 60)) { context in
-                                let seconds = app.expiry.timeIntervalSince(context.date)
-                                let days = max(0, Int(ceil(seconds / 86400)))
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        if days == 0 { Label("Expired", systemImage: "clock.badge.exclamationmark") }
-                                        else {
-                                            Label("Signed", systemImage: "checkmark.seal")
-                                            Spacer()
-                                            Text("\(days) days left")
-                                        }
-                                    }.font(.subheadline.bold())
-                                    ProgressView(value: max(0, min(1, seconds / max(1, app.expiry.timeIntervalSince(app.refreshed)))))
-                                        .accessibilityLabel("Remaining validity")
-                                }
-                                .foregroundStyle(days <= 2 ? Color.orange : Color.lunar)
-                                .tint(days <= 2 ? Color.orange : Color.lunar)
-                            }
-                            HStack {
-                                Button("Refresh") { Task { await store.refresh([app]) } }
-                                Spacer()
-                                if let listing = store.update(app) { InstallButton(item: listing) }
-                            }.buttonStyle(.borderless).disabled(store.busy)
-                        }
+                            Spacer(minLength: 0)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Button("Renew") { Task { await store.refresh([app]) } }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(store.busy)
+                }
+                if let listing = store.update(app) {
+                    Divider()
+                    HStack {
+                        Text("Version \(listing.latest.version) is available").font(.subheadline)
+                        Spacer()
+                        InstallButton(item: listing)
                     }
                 }
-            }
-            .navigationTitle("My Apps")
-            .toolbar { Button("Import IPA", systemImage: "plus") { importing = true }.disabled(store.busy) }
-            .refreshable { await store.sync() }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
-                switch result {
-                case .success(let url): Task { await store.prepare(input: url) }
-                case .failure(let error): store.report(error)
-                }
-            }
+            }.card()
         }
     }
 }
@@ -96,19 +128,27 @@ struct TechnicalView: View {
             if let data = app.record {
                 Section(data.name) {
                     LabeledContent("Version", value: data.version + " (" + data.build + ")")
-                    LabeledContent("Bundle ID", value: app.bundle)
-                    LabeledContent("Installed", value: app.installed.formatted())
-                    LabeledContent("Refreshed", value: app.refreshed.formatted())
+                    LabeledContent("Installed on", value: app.installed.formatted())
+                    LabeledContent("Last renewal", value: app.refreshed.formatted())
                     LabeledContent("Signature expires", value: app.expiry.formatted())
-                    LabeledContent("Team", value: data.receipt.team)
-                    Text(data.digest).font(.caption.monospaced()).textSelection(.enabled)
+                }
+                if let listing = store.listing(app) {
+                    NavigationLink("View in the store") { ListingDetail(item: listing) }
+                }
+                Section {
+                    Button("Reinstall") { Task { await store.refresh([app], reinstall: true) } }.disabled(store.busy)
+                    Button("Stop tracking", role: .destructive) { confirm = true }.disabled(store.busy)
+                } footer: {
+                    Text("To remove the app itself, delete it from your Home Screen.")
+                }
+                Section {
+                    DisclosureGroup("Technical details") {
+                        LabeledContent("Bundle ID", value: app.bundle)
+                        LabeledContent("Team", value: data.receipt.team)
+                        Text(data.digest).font(.caption.monospaced()).textSelection(.enabled)
+                    }
                 }
                 Profiles(receipt: data.receipt)
-                if let listing = store.listing(app) {
-                    NavigationLink("View listing") { ListingDetail(item: listing) }
-                }
-                Button("Reinstall") { Task { await store.refresh([app], reinstall: true) } }.disabled(store.busy)
-                Button("Stop tracking", role: .destructive) { confirm = true }.disabled(store.busy)
             }
         }
         .navigationTitle("Details")
@@ -138,53 +178,52 @@ struct ReviewView: View {
     var body: some View {
         NavigationStack {
             let item = approval.candidate
-            List {
-                Section {
-                    Label(item.audit.name + " · " + item.audit.version, systemImage: "app.badge.checkmark").font(.headline)
+            VStack(spacing: 16) {
+                VStack(spacing: 10) {
+                    Icon(url: item.listing?.icon, size: 96)
+                    Text(item.audit.name).font(.title.bold()).multilineTextAlignment(.center)
+                    Text("Version \(item.audit.version) (\(item.audit.build))").foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 12) {
                     if let source = item.listing {
-                        Text(source.origin).font(.caption)
-                        Text(source.latest.download.host ?? "").font(.caption)
-                    } else { Text("Files") }
-                    LabeledContent("Team", value: approval.job.team)
-                    LabeledContent("Device suffix", value: approval.job.device)
-                    if item.listing?.latest.hash != nil {
-                        Label("SHA-256 verified", systemImage: "checkmark.shield")
+                        Explain(text: "Comes from the source “\(source.source)”.", symbol: "square.stack.3d.up")
                     } else {
-                        Label("No publisher checksum. Only install software you trust.", systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                        Explain(text: "Comes from a file you picked.", symbol: "doc")
                     }
-                    Text(item.digest).font(.caption.monospaced()).textSelection(.enabled)
-                }
-                if !item.audit.privacy.isEmpty {
-                    Section("Privacy requests") { Tags(values: item.audit.privacy) }
-                }
-                if let source = item.listing {
-                    Section("Declared permissions") { Tags(values: source.permissions + source.entitlements) }
-                }
-                ForEach(approval.job.parts, id: \.original) { part in
-                    Section(part.original) {
-                        LabeledContent("New App ID", value: part.target)
-                        Tags(values: part.privacy)
-                        if !part.entitlements.isEmpty {
-                            Text("Original entitlements").font(.headline)
-                            Tags(values: part.entitlements)
-                        }
-                        Text("Additional signing capabilities").font(.headline)
-                        if part.configured.isEmpty { Text("None") }
-                        Tags(values: part.configured)
-                    }
-                }
-                Section {
                     if approval.local != nil {
-                        Text("This iPhone will request profiles from Apple and sign locally with basic development rights. Original entitlements are not copied. Installing over a matching ID may replace an app.")
+                        Explain(text: "Your iPhone asks Apple for permission, signs the app and installs it. No computer needed.", symbol: "signature")
                     } else {
-                        Text("Your computer will sign this build for development. Missing capabilities may affect the app. Installing over a matching ID can replace an existing app.")
+                        Explain(text: "Your computer signs this app, then installs it.", symbol: "desktopcomputer")
                     }
-                    Button("Sign and install") { Task { await store.respond(true) } }
-                        .buttonStyle(.borderedProminent).frame(maxWidth: .infinity)
-                }
+                    Explain(text: "Some features of the original app, like notifications or widgets sharing, may not work.", symbol: "puzzlepiece")
+                    if item.listing?.latest.hash != nil {
+                        Explain(text: "The file matches the publisher’s checksum.", symbol: "checkmark.shield")
+                    } else {
+                        Explain(text: "No publisher checksum. Only install software you trust.", symbol: "exclamationmark.triangle")
+                    }
+                }.card()
+                DisclosureGroup("Technical details") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabeledContent("Team", value: approval.job.team)
+                        LabeledContent("Device suffix", value: approval.job.device)
+                        Text(item.digest).font(.caption.monospaced()).textSelection(.enabled)
+                        ForEach(approval.job.parts, id: \.original) { part in
+                            Divider()
+                            Text(part.original).font(.subheadline.bold())
+                            LabeledContent("New App ID", value: part.target)
+                            Tags(values: part.privacy + part.entitlements + part.configured)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                }.card()
             }
-            .navigationTitle("Review IPA")
+            .page()
+            .safeAreaInset(edge: .bottom) {
+                Button { Task { await store.respond(true) } } label: {
+                    Text("Install").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 8)
+                }.buttonStyle(.glassProminent).padding(.horizontal, 22).padding(.bottom, 8)
+            }
+            .navigationTitle("Before installing")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { Task { await store.respond(false) } }
             } }

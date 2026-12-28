@@ -8,7 +8,7 @@ struct PhoneSetup: View {
     @State private var password = ""
     @State private var code = ""
     @State private var consent = false
-    @State private var remember = false
+    @State private var remember = true
     @State private var issue: String?
     @State private var failed = false
     @State private var received = false
@@ -21,11 +21,12 @@ struct PhoneSetup: View {
                 Section {
                     HStack(spacing: 16) {
                         Image(systemName: signer.ready ? "checkmark.seal.fill" : "moon.stars.fill")
-                            .font(.largeTitle).foregroundStyle(Color.lunar)
+                            .font(.largeTitle).foregroundStyle(signer.ready ? Color.green : Color.lunar)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(signer.ready ? LocalizedStringKey("Ready to sign") : LocalizedStringKey("Sign on iPhone"))
+                            Text(signer.ready ? LocalizedStringKey("Everything is ready") : LocalizedStringKey("Three steps, once"))
                                 .font(.title3.bold())
-                            Text("One USB setup. Then use Wi-Fi and LocalDevVPN to install and refresh.")
+                            Text(signer.ready ? LocalizedStringKey("You can install apps. No computer needed.")
+                                 : LocalizedStringKey("Do them in order. After that your iPhone installs apps on its own."))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }.padding(.vertical, 6)
@@ -38,8 +39,8 @@ struct PhoneSetup: View {
                 }
                 account
                 if signer.prompt.isEmpty {
+                    VPNControls(title: "2 · LocalDevVPN")
                     pairing
-                    VPNControls()
                     if !signer.teams.isEmpty { certificates }
                 }
             }
@@ -56,7 +57,7 @@ struct PhoneSetup: View {
         // Feedback must show wherever the form is scrolled.
         .overlay { if signer.working { ProgressView().controlSize(.large).padding(28).glassEffect() } }
         .alert("LunaStore", isPresented: $failed) { Button("OK") {} } message: { Text(verbatim: issue ?? "") }
-        .navigationTitle("LunaStore")
+        .navigationTitle("Account and pairing")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             detect()
@@ -74,7 +75,7 @@ struct PhoneSetup: View {
 
     @ViewBuilder private var account: some View {
         @Bindable var signer = store.signer
-        Section("1 · Apple Account") {
+        Section {
             if !signer.prompt.isEmpty {
                 if signer.prompt == "method" {
                     Button("Send to trusted devices") { answer(["method":"devices"]) }
@@ -120,6 +121,17 @@ struct PhoneSetup: View {
                 }
                 .buttonStyle(.glassProminent).disabled(!consent || email.isEmpty || password.isEmpty)
             }
+        } header: {
+            step("1 · Apple Account", done: !signer.teams.isEmpty)
+        } footer: {
+            Text("Apple needs your account to sign apps. A free account is enough. Saving the session lets updates and renewals run without typing your password again.")
+        }
+    }
+
+    private func step(_ title: LocalizedStringKey, done: Bool) -> some View {
+        HStack {
+            Text(title)
+            if done { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green) }
         }
     }
 
@@ -131,7 +143,7 @@ struct PhoneSetup: View {
                 LabeledContent("Device suffix", value: String(signer.device.suffix(6)))
             }
             if !signer.hasKeys {
-                Text("Connect this iPhone over USB. Open LunaStore Companion on Windows, choose Pair by USB and enter this code. No Apple sign-in on the PC is required.")
+                Text("Plug this iPhone into your PC. Tap Generate USB code, then type the code in the LunaStore window, under Pair LunaStore. Then come back and tap Verify.")
                     .font(.subheadline)
                 if !signer.usbCode.isEmpty {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -160,8 +172,8 @@ struct PhoneSetup: View {
                     Button("Forget iPhone pairing", role: .destructive) { perform { try await signer.forget() } }
                 }
             }
-        } header: { Text("2 · Pair this iPhone") }
-          footer: { Text("Enable Wi-Fi and LocalDevVPN before verifying. Only enter the USB code on your own computer.") }
+        } header: { step("3 · Pair this iPhone", done: !signer.device.isEmpty) }
+          footer: { Text("Pairing proves this iPhone trusts itself to install apps. It is done once. Wi-Fi and LocalDevVPN must be on to verify.") }
     }
 
     @ViewBuilder private var certificates: some View {

@@ -12,6 +12,8 @@ func check(_ value: Bool, _ reason: String) throws {
 }
 
 enum Catalog {
+    /// LunaStore's own releases: the only source allowed to replace LunaStore.
+    static let own = "https://github.com/LeVraiLunatix/lunastore-releases/releases/latest/download/source.json"
     static let defaults = [
         "https://github.com/trysona/sona/releases/latest/download/source.json",
         "https://raw.githubusercontent.com/LeVraiLunatix/drivecord-releases/main/source.json"

@@ -6,55 +6,42 @@ struct SettingsView: View {
     @Environment(Store.self) var store
     @AppStorage("appearance") var appearance = "system"
     @AppStorage("alerts") var alerts = false
-    @AppStorage("autoRefresh") var autoRefresh = false
+    @AppStorage("autoRefresh") var autoRefresh = true
+    @AppStorage("autoUpdate") var autoUpdate = true
     @AppStorage("onboarded") var onboarded = false
-    @State private var logs: URL?
-    @State private var cleaned = false
+    @State private var checked = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Signing") {
+                Section {
                     NavigationLink { PhoneSetup() } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(Color.lunar)
+                        HStack(spacing: 14) {
+                            Image(systemName: store.signer.ready ? "checkmark.seal.fill" : "person.crop.circle.badge.exclamationmark")
+                                .font(.largeTitle).foregroundStyle(store.signer.ready ? Color.green : Color.orange)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Apple Account").font(.headline)
-                                if store.signer.teams.isEmpty { Text("Sign in on iPhone").font(.subheadline) }
-                                else { Text(verbatim: store.signer.team).font(.subheadline).foregroundStyle(.secondary) }
+                                Text("Account and pairing").font(.headline)
+                                Text(store.signer.ready ? LocalizedStringKey("Everything is ready") : LocalizedStringKey("Something is left to do"))
+                                    .font(.subheadline).foregroundStyle(.secondary)
                             }
-                        }.padding(.vertical, 5)
-                    }
-                    if !store.signer.enabled {
-                        NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
-                    }
-                    NavigationLink {
-                        List {
-                            if store.signer.enabled {
-                                NavigationLink("Check development certificates") { PhoneSetup() }
-                            } else { AccountInfo() }
-                            ForEach(store.apps) { app in
-                                if let receipt = app.record?.receipt { Profiles(receipt: receipt) }
-                            }
-                            Link("Developer portal", destination: URL(string: "https://developer.apple.com/account/")!)
-                        }.navigationTitle("Signing")
-                    } label: {
-                        Label("Certificates, profiles & App IDs", systemImage: "checkmark.seal")
-                    }
-                    NavigationLink { List { VPNControls() }.navigationTitle("LocalDevVPN") } label: {
-                        Label("LocalDevVPN", systemImage: "network")
+                        }.padding(.vertical, 4)
                     }
                 }
                 Section {
-                    Toggle("Automatic refresh", isOn: $autoRefresh)
+                    Toggle("Update apps automatically", isOn: $autoUpdate)
+                        .onChange(of: autoUpdate) { _, on in
+                            store.schedule()
+                            if on { Task { await store.maintain(background: false) } }
+                        }
+                    Toggle("Renew signatures automatically", isOn: $autoRefresh)
                         .onChange(of: autoRefresh) { _, _ in store.schedule() }
-                    Toggle("Expiration alerts", isOn: Binding(get: { alerts }, set: { value in
+                    Toggle("Notifications", isOn: Binding(get: { alerts }, set: { value in
                         Task { await store.notifications(value) }
                     }))
+                } header: {
+                    Text("Automatic")
                 } footer: {
-                    if store.signer.enabled {
-                        Text("iOS decides when to run. A valid Apple session, Wi-Fi and LocalDevVPN are required.")
-                    } else { Text("iOS chooses when to run. Keep your computer awake and connected to this iPhone.") }
+                    Text("Updates install when you open LunaStore, and in the background when iOS allows it. Keep Wi-Fi and LocalDevVPN on, and keep your session saved. iOS decides when to wake the app, so it can be late: notifications warn you a day before a signature ends.")
                 }
                 Section {
                     Picker("Appearance", selection: $appearance) {
@@ -62,29 +49,114 @@ struct SettingsView: View {
                         Text("Light").tag("light")
                         Text("Dark").tag("dark")
                     }
-                    Button("Clear unused IPA files") {
-                        Task { await store.prune(); cleaned = store.error == nil }
-                    }.disabled(store.busy)
-                    if cleaned { Text("Unused files cleared").foregroundStyle(.secondary) }
-                    Button("Prepare redacted log") {
-                        do { logs = try store.export() } catch { store.report(error) }
-                    }
-                    if let logs { ShareLink(item: logs) { Label("Export log", systemImage: "square.and.arrow.up") } }
                 }
-                Section("About") {
-                    LabeledContent("LunaStore", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                    Button("Setup guide") { onboarded = false }.disabled(store.busy)
-                    NavigationLink("Open source licenses") {
-                        ScrollView {
-                            if let url = Bundle.main.url(forResource: "ZIPFoundation", withExtension: "txt"),
-                               let text = try? String(contentsOf: url, encoding: .utf8) {
-                                Text(verbatim: text).font(.footnote).padding().textSelection(.enabled)
-                            }
-                        }.navigationTitle("ZIPFoundation")
-                    }
+                Section("Help") {
+                    NavigationLink { HelpView() } label: { Label("How it works", systemImage: "questionmark.circle") }
+                    Button("Show the welcome guide", systemImage: "sparkles") { onboarded = false }.disabled(store.busy)
+                    NavigationLink { AdvancedView() } label: { Label("Advanced", systemImage: "wrench.and.screwdriver") }
                 }
-            }.navigationTitle("Settings")
+                Section {
+                    LabeledContent("Version", value: Store.version + " (" + Store.build + ")")
+                    if let item = store.ownUpdate {
+                        Button("Update LunaStore to \(item.latest.version) (\(item.latest.build ?? ""))", systemImage: "arrow.down.circle.fill") {
+                            Task { await store.prepare(item, quiet: true) }
+                        }.disabled(store.busy)
+                    } else {
+                        Button("Check for updates", systemImage: "arrow.clockwise") {
+                            Task { await store.sync(); await store.checkOwn(); checked = store.own != nil }
+                        }
+                        if checked { Text("LunaStore is up to date").foregroundStyle(.secondary) }
+                    }
+                } header: {
+                    Text("LunaStore")
+                } footer: {
+                    Text("LunaStore closes while it updates. Open it again a few seconds later.")
+                }
+            }
+            .navigationTitle("Settings")
+            .operationBanner()
         }
+    }
+}
+
+struct AdvancedView: View {
+    @Environment(Store.self) var store
+    @State private var logs: URL?
+    @State private var cleaned = false
+
+    var body: some View {
+        Form {
+            Section("Signing") {
+                if !store.signer.enabled {
+                    NavigationLink { PairingView() } label: { Label("Apple Account & computer", systemImage: "desktopcomputer") }
+                }
+                NavigationLink {
+                    List {
+                        if !store.signer.enabled { AccountInfo() }
+                        ForEach(store.apps) { app in
+                            if let receipt = app.record?.receipt { Profiles(receipt: receipt) }
+                        }
+                        Link("Developer portal", destination: URL(string: "https://developer.apple.com/account/")!)
+                    }.navigationTitle("Signing")
+                } label: {
+                    Label("Profiles & App IDs", systemImage: "checkmark.seal")
+                }
+                NavigationLink { List { VPNControls() }.navigationTitle("LocalDevVPN") } label: {
+                    Label("LocalDevVPN", systemImage: "network")
+                }
+            }
+            Section {
+                Button("Clear unused IPA files") {
+                    Task { await store.prune(); cleaned = store.error == nil }
+                }.disabled(store.busy)
+                if cleaned { Text("Unused files cleared").foregroundStyle(.secondary) }
+                Button("Prepare redacted log") {
+                    do { logs = try store.export() } catch { store.report(error) }
+                }
+                if let logs { ShareLink(item: logs) { Label("Export log", systemImage: "square.and.arrow.up") } }
+                NavigationLink("Open source licenses") {
+                    ScrollView {
+                        if let url = Bundle.main.url(forResource: "ZIPFoundation", withExtension: "txt"),
+                           let text = try? String(contentsOf: url, encoding: .utf8) {
+                            Text(verbatim: text).font(.footnote).padding().textSelection(.enabled)
+                        }
+                    }.navigationTitle("ZIPFoundation")
+                }
+            }
+        }.navigationTitle("Advanced")
+    }
+}
+
+struct HelpView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            topic("Installing an app", "arrow.down.app",
+                  "Tap Get, check the summary, then tap Install. LunaStore downloads the app, asks Apple for permission, signs it with your account and installs it. Keep the app open until it finishes.")
+            topic("Why 7 days?", "calendar",
+                  "Apple gives free accounts a signature that lasts 7 days. After that the app no longer opens. Renewing signs it again and keeps your data. LunaStore does it for you when it can.")
+            topic("What is LocalDevVPN for?", "network",
+                  "It lets your iPhone talk to its own installer, as a computer would. It does not send your traffic anywhere. It must be on to install, update or renew.")
+            topic("Automatic updates", "arrow.triangle.2.circlepath",
+                  "LunaStore checks your sources and installs new versions when you open it, and in the background when iOS allows it. It needs Wi-Fi, LocalDevVPN and a saved session. A new version that asks for more waits for your approval.")
+            topic("Free account limits", "exclamationmark.circle",
+                  "3 sideloaded apps at once, LunaStore included. 10 new App IDs per week, and each widget counts as one. One signing certificate, shared with the Windows window.")
+            topic("Your own IPA files", "doc.badge.plus",
+                  "Use Install an IPA file, or share a file from the Files app to LunaStore. Apps bought from the App Store are encrypted and cannot be installed.")
+            topic("Sources", "square.stack.3d.up",
+                  "A source is a web address listing a developer’s apps. Add one in the Sources tab. Its apps appear on Home and get updates.")
+            topic("When something fails", "lifepreserver",
+                  "Check Wi-Fi and LocalDevVPN, then try once more. If Apple says the account is locked or limited, stop: every new attempt makes the wait longer. Settings, Advanced, lets you export a log.")
+        }
+        .page()
+        .navigationTitle("How it works")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func topic(_ title: LocalizedStringKey, _ symbol: String, _ text: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol).font(.headline).foregroundStyle(Color.lunar)
+            Text(text).font(.callout)
+        }.card()
     }
 }
 
@@ -214,19 +286,24 @@ struct PairingView: View {
 
 struct VPNControls: View {
     @Environment(Store.self) var store
+    var title: LocalizedStringKey = "LocalDevVPN"
     var body: some View {
         let vpn = store.vpn
-        Section("LocalDevVPN") {
-            Text("Required for signing on iPhone. The TCP test alone does not confirm pairing.")
+        Section {
             if vpn.available {
-                Button("Request VPN connection") { Task { await vpn.connect() } }
+                Button("Turn on LocalDevVPN", systemImage: "power") { Task { await vpn.connect() } }
             } else {
-                Text("LocalDevVPN unavailable")
-                Link("LocalDevVPN · GitHub", destination: URL(string: "https://github.com/jkcoxson/LocalDevVPN")!)
+                Text("LocalDevVPN is not installed on this iPhone.")
+                Link("Get LocalDevVPN", destination: URL(string: "https://github.com/jkcoxson/LocalDevVPN")!)
             }
-            Button("Test 10.7.0.1:49152") { Task { await vpn.probe() } }.disabled(vpn.testing)
+            Button("Test the connection", systemImage: "dot.radiowaves.left.and.right") { Task { await vpn.probe() } }
+                .disabled(vpn.testing)
             if vpn.testing { ProgressView() }
             if !vpn.result.isEmpty { Text(vpn.result).font(.footnote) }
+        } header: {
+            Text(title)
+        } footer: {
+            Text("A free app from the App Store. It lets your iPhone install apps on itself. Turn it on before installing or renewing, with Wi-Fi on.")
         }.onAppear { vpn.detect() }
     }
 }

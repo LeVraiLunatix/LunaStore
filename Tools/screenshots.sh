@@ -30,7 +30,7 @@ capture() {
   xcrun simctl ui "$device" appearance "$mode"
   SIMCTL_CHILD_LUNA_TAB="$tab" xcrun simctl launch --terminate-running-process "$device" "$bundle" \
     -AppleLanguages '(fr)' -AppleLocale fr_FR -onboarded "$onboarded"
-  if [[ "$onboarded" == "YES" ]]; then
+  if [[ "$tab" =~ ^[0-9]$ ]]; then
     local marker="$data/tmp/tab-$tab.ready"
     for i in {1..60}; do
       if [[ -f "$marker" ]]; then break; fi
@@ -43,26 +43,26 @@ capture() {
     fi
     echo "$name · catalog size and sync timestamps: $(cat "$marker")"
   fi
-  if [[ "$tab" == "welcome" ]]; then sleep 12; else sleep 5; fi
+  if [[ "$tab" =~ ^[0-9]$ ]]; then sleep 5; else sleep 12; fi
   xcrun simctl io "$device" screenshot "$out/$name.png"
 }
 capture 01-bienvenue welcome light
-capture 02-decouvrir 0 light
-capture 03-sources 1 light
+capture 02-accueil 0 light
+capture 03-sources 2 light
 python3 - "$data/tmp" <<'PY'
 import pathlib, sys, time
 folder = pathlib.Path(sys.argv[1])
 def summary(index):
     return list(map(int, (folder / f"tab-{index}.ready").read_text().split()))
-first, second = summary(0), summary(1)
+first, second = summary(0), summary(2)
 if first != second or len(second) != 3 or second[0] < 2:
     sys.exit("The two source records did not survive relaunch")
 if not all(-60 <= time.time() - stamp < 900 for stamp in second[1:]):
     sys.exit("Unexpected catalog sync timestamp after relaunch")
 print("Verified persisted source dates after relaunch")
 PY
-capture 04-mes-apps 2 light
-capture 05-activite 3 light
-capture 06-reglages 4 light
-capture 07-decouvrir-sombre 0 dark
-capture 08-reglages-sombre 4 dark
+capture 04-mes-apps 1 light
+capture 05-reglages 3 light
+capture 06-configuration setup light
+capture 07-accueil-sombre 0 dark
+capture 08-mes-apps-sombre 1 dark

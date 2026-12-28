@@ -27,8 +27,17 @@ struct LunaStoreApp: App {
                     .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
                     .tint(.lunar)
                     .onChange(of: phase) { _, value in
-                        if value == .active { store.vpn.detect() }
+                        if value == .active {
+                            store.vpn.detect()
+                            if UserDefaults.standard.bool(forKey: "onboarded") {
+                                Task { await store.maintain(background: false) }
+                            }
+                        }
                         if value == .background { store.schedule() }
+                    }
+                    .onOpenURL { url in
+                        guard url.isFileURL, url.pathExtension.lowercased() == "ipa" else { return }
+                        Task { await store.open(url) }
                     }
             } else {
                 ContentUnavailableView("Storage unavailable", systemImage: "externaldrive.badge.exclamationmark",
@@ -48,11 +57,11 @@ struct Home: View {
     var body: some View {
         @Bindable var model = store
         TabView(selection: $model.selected) {
-            Tab("Discover", systemImage: "moon.stars", value: 0) { DiscoverView() }
-            Tab("Sources", systemImage: "square.stack.3d.up", value: 1) { SourcesView() }
-            Tab("My Apps", systemImage: "square.grid.2x2", value: 2) { MyAppsView() }
-            Tab("Activity", systemImage: "waveform.path.ecg", value: 3) { ActivityView() }
-            Tab("Settings", systemImage: "gearshape", value: 4) { SettingsView() }
+            Tab("Home", systemImage: "moon.stars.fill", value: 0) { DiscoverView() }
+            Tab("My Apps", systemImage: "square.grid.2x2.fill", value: 1) { MyAppsView() }
+                .badge(store.updates.count)
+            Tab("Sources", systemImage: "square.stack.3d.up.fill", value: 2) { SourcesView() }
+            Tab("Settings", systemImage: "gearshape.fill", value: 3) { SettingsView() }
         }
         .sensoryFeedback(.selection, trigger: store.selected)
         .sheet(item: $model.review) { item in
@@ -77,7 +86,8 @@ struct Home: View {
             for event in store.events where event.pending != nil {
                 await store.recover(event, silent: true)
             }
-            await store.sync(staleOnly: true)
+            await store.remindOwn()
+            await store.maintain(background: false)
             #if targetEnvironment(simulator)
             if let tab = ProcessInfo.processInfo.environment["LUNA_TAB"], tab == String(store.selected) {
                 let ready = URL.temporaryDirectory.appending(path: "tab-\(store.selected).ready")

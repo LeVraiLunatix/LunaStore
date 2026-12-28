@@ -43,13 +43,15 @@ extension Store {
         schedule()
     }
 
-    func prepare(_ listing: Listing? = nil, input: URL? = nil) async {
+    /// `quiet` skips the review when the identifiers are the ones already approved.
+    /// `automatic` is an update nobody asked for right now: it never opens a screen.
+    func prepare(_ listing: Listing? = nil, input: URL? = nil, quiet: Bool = false, automatic: Bool = false) async {
         guard !busy else { return }
         if signer.enabled && !signer.ready {
-            showPhoneSetup = true
+            if !automatic { showPhoneSetup = true }
             return
         }
-        let updating = apps.contains { $0.bundle == listing?.bundle }
+        let updating = apps.contains { $0.bundle == listing?.bundle } || listing?.bundle == Store.ownBundle
         let event = start(updating ? "update" : "install", listing?.name ?? "IPA")
         do {
             let bridge = try signingRoute()
@@ -65,9 +67,27 @@ extension Store {
                 candidate = try await ArchiveVault.shared.stage(input, listing: nil)
             } else { throw StoreError.invalid("IPA") }
             event.label = candidate.audit.name
-            review = try await request(candidate, bridge)
-            move("review")
-        } catch { finish("failed", failure: error) }
+            let approval = try await request(candidate, bridge)
+            if quiet && unchanged(approval) {
+                try await commit(approval)
+                if automatic { await Reminders.notify(candidate.audit.name, String(localized: "Updated to the latest version.")) }
+            } else if automatic {
+                await approval.discard()
+                try? FileManager.default.removeItem(at: candidate.file)
+                finish("cancelled")
+            } else {
+                review = approval
+                move("review")
+            }
+        } catch { finish("failed", failure: error, silent: automatic) }
+    }
+
+    private func unchanged(_ approval: Approval) -> Bool {
+        // LunaStore replacing itself: LocalPlan only allows its own copy or its own releases.
+        if approval.job.parts.first?.target == Bundle.main.bundleIdentifier { return true }
+        guard let previous = apps.first(where: { $0.bundle == approval.candidate.audit.bundle })?.record
+        else { return false }
+        return Set(previous.receipt.profiles.map(\.id)) == Set(approval.job.parts.map(\.target))
     }
 
     private func signingRoute() throws -> Bridge? {
@@ -130,6 +150,11 @@ extension Store {
         let pending = approval.pending(previous: previous)
         if let plan = approval.local {
             defer { plan.clear() }
+            if approval.job.parts.first?.target == Bundle.main.bundleIdentifier {
+                // iOS closes LunaStore during this install: the next launch confirms it.
+                let item = approval.candidate.listing?.latest
+                UserDefaults.standard.set((item?.version ?? Store.version) + "/" + (item?.build ?? Store.build), forKey: "selfTarget")
+            }
             move("provision")
             let receipt = try await signer.install(plan) { [weak self] stage in self?.move(stage) }
             try await record(pending, receipt)
@@ -241,16 +266,23 @@ extension Store {
     }
 
     func background() async {
-        guard !busy, UserDefaults.standard.bool(forKey: "autoRefresh") else { return }
+        let defaults = UserDefaults.standard
+        let renewing = defaults.bool(forKey: "autoRefresh")
+        guard !busy, renewing || defaults.bool(forKey: "autoUpdate") else { return }
         await signer.resume(force: true)
         if signer.enabled && !signer.working && signer.hasKeys && signer.device.isEmpty && !signer.teams.isEmpty {
             try? await signer.verify()
         }
-        retry = true
+        retry = renewing
         schedule()
         for event in events where event.pending != nil && !Task.isCancelled {
             await recover(event, silent: true)
         }
-        await refresh(apps.filter { RefreshPolicy.due($0.expiry) }, background: true)
+        if renewing { await refresh(managed.filter { RefreshPolicy.due($0.expiry) }, background: true) }
+        await maintain(background: true)
+        // Last, because it closes LunaStore.
+        if renewing, ownUpdate == nil, let seed, let ownExpiry, RefreshPolicy.due(ownExpiry), !Task.isCancelled {
+            await prepare(input: seed, quiet: true, automatic: true)
+        }
     }
 }

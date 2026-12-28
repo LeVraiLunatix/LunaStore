@@ -12,6 +12,8 @@ final class LocalDevVPNManager {
         available = UIApplication.shared.canOpenURL(endpoint)
     }
 
+    func reachable() async -> Bool { await Probe().run() == nil }
+
     func connect() async {
         if !(await UIApplication.shared.open(endpoint)) {
             result = String(localized: "LocalDevVPN unavailable")
