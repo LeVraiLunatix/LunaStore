@@ -433,6 +433,7 @@ fn live_entitlements(
     granted: &Dictionary,
     team: &str,
     shares_keychain: bool,
+    keeps_own: bool,
 ) -> Result<()> {
     const GROUPS: &str = "com.apple.security.application-groups";
     let group = live_group(team);
@@ -448,10 +449,13 @@ fn live_entitlements(
         // One group per data container, 128 in all. The first is where the keychain writes.
         let base = format!("{team}.{LIVECONTAINER}.shared");
         let all = std::iter::once(base.clone()).chain((1..128).map(|n| format!("{base}.{n}")));
-        ent.insert(
-            "keychain-access-groups".into(),
-            P::Array(all.map(P::String).collect()),
-        );
+        // LunaStore's own group stays first, or it loses the session and key it already saved.
+        let mut groups = match ent.remove("keychain-access-groups") {
+            Some(P::Array(own)) if keeps_own => own,
+            _ => Vec::new(),
+        };
+        groups.extend(all.map(P::String));
+        ent.insert("keychain-access-groups".into(), P::Array(groups));
     }
     Ok(())
 }
@@ -460,14 +464,22 @@ fn live_entitlements(
 fn livecontainer_entitlements() {
     let mut granted = Dictionary::new();
     let mut ent = Dictionary::new();
-    assert_eq!(live_entitlements(&mut ent, &granted, "T", true), Err("appgroup"));
+    assert_eq!(live_entitlements(&mut ent, &granted, "T", true, false), Err("appgroup"));
     granted.insert(
         "com.apple.security.application-groups".into(),
         P::Array(vec![P::String(live_group("T"))]),
     );
-    live_entitlements(&mut ent, &granted, "T", false).unwrap();
+    live_entitlements(&mut ent, &granted, "T", false, false).unwrap();
     assert!(!ent.contains_key("keychain-access-groups"));
-    live_entitlements(&mut ent, &granted, "T", true).unwrap();
+    ent.insert(
+        "keychain-access-groups".into(),
+        P::Array(vec![P::String("T.own".into())]),
+    );
+    let mut store = ent.clone();
+    live_entitlements(&mut store, &granted, "T", true, true).unwrap();
+    let keys = store["keychain-access-groups"].as_array().unwrap();
+    assert_eq!((keys.len(), keys[0].as_string()), (129, Some("T.own")));
+    live_entitlements(&mut ent, &granted, "T", true, false).unwrap();
     let keys = ent["keychain-access-groups"].as_array().unwrap();
     assert_eq!(keys.len(), 128);
     assert_eq!(keys[0].as_string(), Some("T.com.kdt.livecontainer.shared"));
@@ -524,7 +536,6 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     let prefix = format!("ls.{}.", team.team_id.to_lowercase());
     #[cfg(feature = "mobile")]
     let own = request["selfRenewal"] == true
-        && targets.len() == 1
         && primary.to_ascii_lowercase().contains("lunastore")
         && path.join("LunaSeed.ipa").is_file();
     #[cfg(not(feature = "mobile"))]
@@ -555,7 +566,11 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
         .await
         .map_err(|_| "appids")?;
-    let live = primary == format!("{prefix}{LIVECONTAINER}");
+    // Only LiveContainer, or LunaStore with LiveContainer inside: the shared group holds the
+    // signing key, so no other IPA may ask for it by carrying the same framework.
+    let store = own || primary == format!("{prefix}app.lunastore.lunastore");
+    let live = primary == format!("{prefix}{LIVECONTAINER}")
+        || (store && path.join("Frameworks/LiveContainerShared.framework").is_dir());
     if live {
         let group = session
             .ensure_app_group(team, "LiveContainer", &live_group(&team.team_id), None)
@@ -598,6 +613,7 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
                 &profile.entitlements(),
                 &team.team_id,
                 target == &primary || target.ends_with(".LiveProcess"),
+                store && target == &primary,
             )?;
         }
         profiles.push((target, ent, data, profile));

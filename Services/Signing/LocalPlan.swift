@@ -94,7 +94,8 @@ extension ArchiveVault {
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
             if !framework {
                 let bid = try Catalog.field(info, "CFBundleIdentifier")
-                let target = (parts.isEmpty ? renewalID : nil) ?? (prefix + bid)
+                // LunaStore renews under the identifier it has, and its extensions follow it.
+                let target = renewalID.map { $0 + bid.dropFirst(original.count) } ?? (prefix + bid)
                 try check(target.count <= 255 && bid.range(of: #"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$"#, options: .regularExpression) != nil
                           && (parts.isEmpty ? bid == original : bid.hasPrefix(original + "."))
                           && !parts.contains { $0.target.lowercased() == target.lowercased() }
