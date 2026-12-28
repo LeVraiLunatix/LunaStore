@@ -114,6 +114,60 @@ fn select(
         })
 }
 
+/// A free account gets a single certificate, so the iPhone signs with the key the PC left in
+/// its sandbox over USB. It is kept only if it matches a certificate and ours match none.
+#[cfg(any(feature = "mobile", test))]
+fn adopt(
+    storage: &dyn SideloadingStorage,
+    file: &std::path::Path,
+    email: &str,
+    certs: &[DevelopmentCertificate],
+    keys: &mut Vec<RsaPrivateKey>,
+) -> Result<()> {
+    let Ok(bytes) = std::fs::read(file) else {
+        return Ok(());
+    };
+    let bytes = Zeroizing::new(bytes);
+    let _ = std::fs::remove_file(file);
+    let now = SystemTime::now();
+    if select(certs, keys, now).is_some() {
+        return Ok(());
+    }
+    let Ok(key) = RsaPrivateKey::from_pkcs8_der(&bytes) else {
+        return Ok(());
+    };
+    if select(certs, std::slice::from_ref(&key), now).is_some() {
+        storage
+            .store_data(&slot(&email.to_lowercase()), &bytes)
+            .map_err(|_| "cert_save")?;
+        keys.push(key);
+    }
+    Ok(())
+}
+
+/// Puts the signing key where `adopt` reads it, inside LunaStore's own sandbox.
+#[cfg(not(feature = "mobile"))]
+pub(super) async fn share(
+    provider: &UsbmuxdProvider,
+    bundle: &str,
+    key: &RsaPrivateKey,
+) -> Result<()> {
+    use idevice::{afc::opcode::AfcFopenMode, house_arrest::HouseArrestClient};
+    let encoded = key.to_pkcs8_der().map_err(|_| "share")?;
+    let house = HouseArrestClient::connect(provider)
+        .await
+        .map_err(|_| "share")?;
+    let mut container = house.vend_container(bundle).await.map_err(|_| "share")?;
+    let mut file = container
+        .open("tmp/LunaCert.key", AfcFopenMode::WrOnly)
+        .await
+        .map_err(|_| "share")?;
+    file.write_entire(encoded.as_bytes())
+        .await
+        .map_err(|_| "share")?;
+    file.close().await.map_err(|_| "share")
+}
+
 fn portal_error(report: &rootcause::Report, stage: &'static str) -> &'static str {
     let code =
         report
@@ -208,6 +262,14 @@ pub(super) async fn resolve(
     let storage = KeyringStorage::new("LunaStore.Development".into());
     let mut keys = local_keys(&storage, email)?;
     let certs = list(session, team).await?;
+    #[cfg(feature = "mobile")]
+    adopt(
+        &storage,
+        &std::env::temp_dir().join("LunaCert.key"),
+        email,
+        &certs,
+        &mut keys,
+    )?;
     if let Some(identity) = select(&certs, &keys, SystemTime::now()) {
         return Ok(identity);
     }
@@ -282,6 +344,17 @@ mod tests {
         let now = SystemTime::now();
         assert!(select(&[row.clone()], &stored, now).is_some());
         assert!(select(&[row.clone()], &[], now).is_none());
+        // The PC's key is taken over only when it matches, and the file never stays.
+        let file = std::env::temp_dir().join(format!("luna-cert-{}", std::process::id()));
+        let phone = InMemoryStorage::new();
+        let mut keys = vec![];
+        std::fs::write(&file, key.to_pkcs8_der().unwrap().as_bytes()).unwrap();
+        adopt(&phone, &file, "a@b.test", &[], &mut keys).unwrap();
+        assert!(keys.is_empty() && !file.exists());
+        std::fs::write(&file, key.to_pkcs8_der().unwrap().as_bytes()).unwrap();
+        adopt(&phone, &file, "a@b.test", std::slice::from_ref(&row), &mut keys).unwrap();
+        assert!(keys.len() == 1 && !file.exists());
+        assert_eq!(local_keys(&phone, "a@b.test").unwrap().len(), 1);
         row.machine_name = Some("Renamed".into());
         assert!(select(&[row.clone()], &stored, now).is_some());
         let expiry = parse(&row)

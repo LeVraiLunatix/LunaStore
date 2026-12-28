@@ -12,6 +12,10 @@ Vérifiez d’abord que vous disposez de [LocalDevVPN](https://github.com/jkcoxs
 4. Sélectionnez votre équipe, puis **Installer ou renouveler LunaStore**. Confirmez le bon iPhone. Cette opération peut enregistrer l’appareil, demander un certificat de développement et utiliser un App ID. Aucune révocation automatique. Le compagnon vérifie ensuite l’identifiant et la version sur l’iPhone.
 5. Si iOS le demande, activez **Réglages › Confidentialité et sécurité › Mode développeur**, redémarrez et confirmez. Si nécessaire, approuvez le développeur dans **Réglages › Général › VPN et gestion de l’appareil**. Ouvrez LunaStore.
 
+## Un seul certificat pour le PC et l’iPhone
+
+Un compte gratuit n’obtient qu’un certificat de développement. Quand la fenêtre Windows installe LunaStore, elle dépose sa clé de signature dans le dossier privé de l’app par le câble USB. Au premier besoin, LunaStore la range dans le trousseau si elle correspond à un certificat du compte, puis efface le fichier. Connectez le même compte Apple des deux côtés.
+
 ## Si un certificat est indisponible
 
 Avec le compagnon 1.0.1, cliquez sur **Connexion**, choisissez l’équipe et ouvrez **Certificats**. Le diagnostic consulte Apple et compare les certificats à la clé LunaStore de ce compte dans le Gestionnaire d’identifiants. Il ne demande pas de nouveau certificat et ne lit pas les clés de Sideloadly. Le nom de machine affiché est indicatif. Une date dans le futur ne suffit pas pour garantir qu’un profil sera accepté.

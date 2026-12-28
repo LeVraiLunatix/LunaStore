@@ -493,6 +493,8 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         receipt.push(record);
     }
     send(json!({"stage":"sign"}));
+    #[cfg(not(feature = "mobile"))]
+    let shared = identity.private_key.clone();
     let chain = identity
         .profile_to_certificate_chain(&profiles[0].3)
         .map_err(|_| "cert_chain")?;
@@ -546,6 +548,10 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         != Some(build.as_str())
     {
         return Err("lookup");
+    }
+    #[cfg(not(feature = "mobile"))]
+    if primary == format!("{prefix}app.lunastore.lunastore") {
+        identity::share(&provider, &primary, &shared).await?;
     }
     Ok(json!({"team":team.team_id,"profiles":receipt}))
 }

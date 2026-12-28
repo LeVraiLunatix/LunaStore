@@ -135,6 +135,7 @@ fn message(code: &str, apple: Option<i64>) -> String {
         "bundle" => "Structure de l’application incompatible.",
         "sign" => "La signature a échoué.",
         "install" => "Installation refusée. Vérifie le mode développeur, la place et les quotas.",
+        "share" => "LunaStore est installée, mais l’iPhone n’a pas reçu la clé de signature. Reclique sur Installer.",
         "lookup" => "Impossible de confirmer l’installation. Vérifie l’iPhone.",
         "pair_code" => "Code invalide ou expiré. Génère un nouveau code dans LunaStore.",
         "not_installed" => "LunaStore n’est pas installé sur cet iPhone.",
