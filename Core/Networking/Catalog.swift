@@ -16,8 +16,16 @@ enum Catalog {
     static let own = "https://github.com/LeVraiLunatix/lunastore-releases/releases/latest/download/source.json"
     static let defaults = [
         "https://github.com/trysona/sona/releases/latest/download/source.json",
-        "https://raw.githubusercontent.com/LeVraiLunatix/drivecord-releases/main/source.json"
+        "https://raw.githubusercontent.com/LeVraiLunatix/drivecord-releases/main/source.json",
+        "https://raw.githubusercontent.com/LeVraiLunatix/somna/HEAD/altstore/apps.json"
     ]
+
+    /// Built-in sources never added on this iPhone. Each is added once, so removing one is kept.
+    static func unseeded(_ added: [String]?, seededBefore: Bool) -> [String] {
+        // Installs made before this list existed got the first two, Sona and Drivecord.
+        let done = added ?? (seededBefore ? Array(defaults.prefix(2)) : [])
+        return defaults.filter { !done.contains($0) }
+    }
 
     static func secure(_ text: String) throws -> URL {
         guard let u = URL(string: text), u.scheme?.lowercased() == "https",

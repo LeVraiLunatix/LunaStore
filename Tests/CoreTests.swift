@@ -71,6 +71,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try job("done", "h").confirmed(for: review).profiles.first?.id, part.target)
     }
 
+    func testEachDefaultSourceIsSeededOnce() {
+        XCTAssertEqual(Catalog.unseeded(nil, seededBefore: false), Catalog.defaults)
+        XCTAssertEqual(Catalog.unseeded(nil, seededBefore: true), Array(Catalog.defaults.dropFirst(2)))
+        XCTAssertEqual(Catalog.unseeded(Catalog.defaults, seededBefore: true), [])
+    }
+
     func testPublishedIPA() throws {
         guard let path = ProcessInfo.processInfo.environment["LUNA_FIXTURES"] else {
             throw XCTSkip("Set LUNA_FIXTURES to the directory of verified downloads")

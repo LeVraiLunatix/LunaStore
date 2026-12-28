@@ -53,16 +53,15 @@ final class Store {
                 && UserDefaults.standard.string(forKey: "selfTarget") == Store.version + "/" + Store.build
             event.outcome = replaced ? "done" : "interrupted"
         }
-        if !UserDefaults.standard.bool(forKey: "seeded") {
-            for origin in Catalog.defaults where !sources.contains(where: { $0.origin == origin }) {
-                let item = Repository(origin)
-                context.insert(item)
-                sources.append(item)
-            }
-            try context.save()
-            UserDefaults.standard.set(true, forKey: "seeded")
+        let unseeded = Catalog.unseeded(UserDefaults.standard.stringArray(forKey: "seededSources"),
+                                        seededBefore: UserDefaults.standard.bool(forKey: "seeded"))
+        for origin in unseeded where !sources.contains(where: { $0.origin == origin }) {
+            let item = Repository(origin)
+            context.insert(item)
+            sources.append(item)
         }
         try context.save()
+        UserDefaults.standard.set(Catalog.defaults, forKey: "seededSources")
     }
 
     func report(_ failure: Error) {
