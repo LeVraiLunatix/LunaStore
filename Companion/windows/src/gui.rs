@@ -127,7 +127,7 @@ fn message(code: &str, apple: Option<i64>) -> String {
         "teams" => "Aucune équipe. Vérifie les accords sur developer.apple.com.",
         "session" => "Session Apple expirée. Reconnecte-toi.",
         "register" => "Apple n’a pas enregistré cet iPhone. Vérifie les quotas du compte.",
-        "cert_quota" => "Limite de certificats atteinte (2 avec un compte gratuit). Révoques-en un, par exemple avec iloader.",
+        "cert_quota" => "Limite de certificats atteinte (un seul avec un compte gratuit). Révoque l’ancien, depuis LunaStore ou avec iloader.",
         "cert_pending" => "Certificat demandé mais pas encore visible. Attends quelques minutes.",
         "appids" => "Apple refuse l’identifiant. Le quota d’App IDs est sans doute atteint.",
         "provision" => "Impossible d’obtenir le profil auprès d’Apple.",
