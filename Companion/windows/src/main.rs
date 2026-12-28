@@ -531,7 +531,7 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         .and_then(P::as_string)
         .ok_or("bundle")?
         .to_string();
-    let targets: Vec<String> =
+    let mut targets: Vec<String> =
         serde_json::from_value(request["targets"].clone()).map_err(|_| "input")?;
     let prefix = format!("ls.{}.", team.team_id.to_lowercase());
     #[cfg(feature = "mobile")]
@@ -562,15 +562,35 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         .ensure_device_registered(team, &info.name, &info.udid, None)
         .await
         .map_err(|_| "register")?;
-    let ids = app
-        .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
-        .await
-        .map_err(|_| "appids")?;
     // Only LiveContainer, or LunaStore with LiveContainer inside: the shared group holds the
     // signing key, so no other IPA may ask for it by carrying the same framework.
     let store = own || primary == format!("{prefix}app.lunastore.lunastore");
     let live = primary == format!("{prefix}{LIVECONTAINER}")
         || (store && path.join("Frameworks/LiveContainerShared.framework").is_dir());
+    let mut registered = app
+        .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
+        .await;
+    // Apple's own words, or a spent quota cannot be told from another refusal.
+    #[cfg(not(feature = "mobile"))]
+    if let Err(e) = &registered {
+        report_refusal(&format!("appids: {e}"), &account.email);
+    }
+    // A free account registers about ten App IDs a week, and LunaStore with LiveContainer asks for
+    // four. Refused, it goes without its three extensions; a later renewal brings them back.
+    let mut trimmed = false;
+    if store && live && targets.len() > 1 {
+        if let Err(e) = &registered {
+            let _ = detail("appids", e);
+            std::fs::remove_dir_all(path.join("PlugIns")).map_err(|_| "bundle")?;
+            targets.truncate(1);
+            trimmed = true;
+            registered = Application::new(path.clone())
+                .map_err(|_| "bundle")?
+                .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
+                .await;
+        }
+    }
+    let ids = registered.map_err(|e| detail("appids", e))?;
     if live {
         let group = session
             .ensure_app_group(team, "LiveContainer", &live_group(&team.team_id), None)
@@ -692,7 +712,7 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     if primary == format!("{prefix}app.lunastore.lunastore") {
         identity::share(&provider, &primary, &shared).await?;
     }
-    Ok(json!({"team":team.team_id,"profiles":receipt}))
+    Ok(json!({"team":team.team_id,"profiles":receipt,"noExtensions":trimmed}))
 }
 
 #[cfg(not(feature = "mobile"))]

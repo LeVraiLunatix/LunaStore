@@ -402,7 +402,9 @@ final class DeviceSigner {
             "device":device, "team":team, "path":plan.app.path, "targets":plan.job.parts.map(\.target),
             "selfRenewal":plan.job.parts.first?.original == "app.lunastore.lunastore" && plan.job.parts.first?.target == Bundle.main.bundleIdentifier]) { $1 }
         guard let receipt: Receipt = try await call(payload, stage: stage) else { throw StoreError.invalid("Receipt") }
-        try check(receipt.team == team && receipt.profiles.map(\.id) == plan.job.parts.map(\.target)
+        let expected = plan.job.parts.map(\.target)
+        try check(receipt.team == team
+                  && receipt.profiles.map(\.id) == (receipt.noExtensions == true ? Array(expected.prefix(1)) : expected)
                   && receipt.profiles.allSatisfy { $0.expiry > Date.now.timeIntervalSince1970 && $0.certificate.validDigest },
                   String(localized: "Installation unconfirmed"))
         return receipt

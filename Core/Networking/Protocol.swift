@@ -43,6 +43,8 @@ struct Profile: Codable, Sendable {
 struct Receipt: Codable, Sendable {
     let team: String
     let profiles: [Profile]
+    /// Apple refused the extensions' App IDs: only the app itself was installed.
+    var noExtensions: Bool? = nil
 }
 
 struct Job: Codable, Sendable {

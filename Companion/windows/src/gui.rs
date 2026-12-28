@@ -433,13 +433,14 @@ impl App {
                 let days = ok["profiles"][0]["expiry"]
                     .as_u64()
                     .map(|e| (e.saturating_sub(now()) + 43_200) / 86_400);
-                self.say(
-                    match days {
-                        Some(d) => format!("Installé et vérifié. Valable encore {d} jours."),
-                        None => "Installé et vérifié.".into(),
-                    },
-                    false,
-                );
+                let mut text = match days {
+                    Some(d) => format!("Installé et vérifié. Valable encore {d} jours."),
+                    None => "Installé et vérifié.".into(),
+                };
+                if ok["noExtensions"] == true {
+                    text += " Sans les extensions de LiveContainer, Apple ayant refusé leurs identifiants : réinstalle dans une semaine pour les avoir.";
+                }
+                self.say(text, false);
             }
             Job::Pair => self.say("iPhone jumelé. Touche « Vérifier le jumelage » dans LunaStore.", false),
             Job::Logout => {
