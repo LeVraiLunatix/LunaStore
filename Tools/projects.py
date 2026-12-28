@@ -68,7 +68,7 @@ def project(base, name, seed):
                 settings = dict(CODE_SIGN_STYLE="Automatic", PRODUCT_NAME=name,
                                 PRODUCT_BUNDLE_IDENTIFIER="app.lunastore."+name.lower(),
                                 TARGETED_DEVICE_FAMILY="1", SUPPORTED_PLATFORMS="iphoneos iphonesimulator",
-                                GENERATE_INFOPLIST_FILE="YES", MARKETING_VERSION="2.0", CURRENT_PROJECT_VERSION="1")
+                                GENERATE_INFOPLIST_FILE="YES", MARKETING_VERSION="2.1", CURRENT_PROJECT_VERSION="1")
                 if not seed:
                     settings.update(INFOPLIST_FILE="Resources/Info.plist", ASSETCATALOG_COMPILER_APPICON_NAME="AppIcon",
                                     INFOPLIST_KEY_UILaunchScreen_Generation="YES",

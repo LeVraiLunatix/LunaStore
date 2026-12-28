@@ -11,11 +11,12 @@ struct SourcesView: View {
                     ForEach(store.sources) { source in row(source) }
                     Button("Add a source", systemImage: "plus.circle.fill") { adding = true }
                 } footer: {
-                    Text("A source lists a developer’s apps. Swipe to remove one.")
+                    Text("Swipe a source to remove it.")
                 }
             }
             .navigationTitle("Sources")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .contentMargins(.top, 8, for: .scrollContent)
             #if targetEnvironment(simulator)
             .onAppear { adding = ProcessInfo.processInfo.environment["LUNA_TAB"] == "add" }
             #endif
@@ -50,7 +51,7 @@ struct SourcesView: View {
                     } else if let issue = source.issue {
                         Label(issue, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                     } else if let feed = source.feed {
-                        Text("\(feed.apps.count) apps").font(.caption).foregroundStyle(.secondary)
+                        Text(feed.apps.count == 1 ? LocalizedStringKey("1 app") : LocalizedStringKey("\(feed.apps.count) apps")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }.padding(.vertical, 4)

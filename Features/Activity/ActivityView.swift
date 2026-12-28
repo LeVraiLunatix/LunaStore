@@ -32,7 +32,9 @@ struct ActivityView: View {
             .overlay {
                 if store.events.isEmpty { ContentUnavailableView("Nothing yet", systemImage: "clock.arrow.circlepath") }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("History")
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -56,6 +58,7 @@ struct EventDetails: View {
             }
         }
         .navigationTitle(event.label)
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Check your device first. This cannot cancel an installation already started.", isPresented: $confirm, titleVisibility: .visible) {
             Button("Forget pending result", role: .destructive) { event.pending = nil; store.save() }
         }

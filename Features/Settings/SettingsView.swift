@@ -75,6 +75,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .contentMargins(.top, 8, for: .scrollContent)
             .operationBanner()
         }
     }
@@ -98,11 +99,11 @@ struct AdvancedView: View {
                             if let receipt = app.record?.receipt { Profiles(receipt: receipt) }
                         }
                         Link("Developer portal", destination: URL(string: "https://developer.apple.com/account/")!)
-                    }.navigationTitle("Signing")
+                    }.navigationTitle("Signing").navigationBarTitleDisplayMode(.inline)
                 } label: {
                     Label("Profiles & App IDs", systemImage: "checkmark.seal")
                 }
-                NavigationLink { List { VPNControls() }.navigationTitle("LocalDevVPN") } label: {
+                NavigationLink { List { VPNControls() }.navigationTitle("LocalDevVPN").navigationBarTitleDisplayMode(.inline) } label: {
                     Label("LocalDevVPN (backup)", systemImage: "network")
                 }
             }
@@ -124,7 +125,7 @@ struct AdvancedView: View {
                     }.navigationTitle("ZIPFoundation")
                 }
             }
-        }.navigationTitle("Advanced")
+        }.navigationTitle("Advanced").navigationBarTitleDisplayMode(.inline)
     }
 }
 

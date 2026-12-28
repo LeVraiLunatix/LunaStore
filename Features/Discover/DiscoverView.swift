@@ -126,7 +126,7 @@ struct ListingDetail: View {
                 Icon(url: item.icon, size: 112)
                 VStack(spacing: 3) {
                     Text(item.name).font(.largeTitle.bold()).multilineTextAlignment(.center)
-                    Text(item.developer).foregroundStyle(.secondary)
+                    if item.developer != item.name { Text(item.developer).foregroundStyle(.secondary) }
                 }
                 InstallButton(item: item).controlSize(.large)
             }.frame(maxWidth: .infinity)
