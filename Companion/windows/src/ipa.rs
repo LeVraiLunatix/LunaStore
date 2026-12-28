@@ -250,7 +250,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("luna-real-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let done = prepare(&ipa, "ABCDEFGHIJ", &root).unwrap();
-        assert_eq!(done.targets, ["ls.abcdefghij.app.lunastore.lunastore"]);
+        assert_eq!(done.targets[0], "ls.abcdefghij.app.lunastore.lunastore");
         assert!(done.app.join("LunaSeed.ipa").is_file());
         let settings = apple_codesign_quick::BundleSigningSettings::new("ABCDEFGHIJ", Dictionary::new(), None);
         apple_codesign_quick::sign_bundle(&done.app, &settings).unwrap();

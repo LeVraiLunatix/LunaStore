@@ -67,6 +67,7 @@ final class Store {
 
     /// Shown even without a certificate: the screens say so themselves, and hold the user's apps.
     func openContainer() async {
+        selected = 1
         do { try await signer.shareWithContainer() } catch { report(error) }
         showContainer = true
     }

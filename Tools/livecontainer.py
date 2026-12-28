@@ -21,7 +21,8 @@ STORE = """    // Changed by LunaStore: the store is the first screen, these scr
 """
 ADAPTOR = "    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate\n"
 # Values of LiveContainer's Info.plist that its own code reads.
-KEPT = {"CFBundleExecutable", "CFBundleURLTypes", "CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName"}
+KEPT = {"CFBundleExecutable", "CFBundleURLTypes", "CFBundleIcons", "CFBundleIcons~ipad", "CFBundleIconName",
+        "LSSupportsOpeningDocumentsInPlace"}
 
 
 def replace(path, old, new):

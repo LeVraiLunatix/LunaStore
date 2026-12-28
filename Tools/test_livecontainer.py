@@ -44,13 +44,15 @@ class LiveContainerTests(unittest.TestCase):
                   "CFBundleVersion": "40", "MinimumOSVersion": "26.0"}
         store = self.folder / "LunaStore.app"
         bundle(store, common | {"CFBundleExecutable": "LunaStore", "CFBundleName": "LunaStore",
-                                "NSCameraUsageDescription": "QR.", "UIBackgroundModes": ["fetch"]},
+                                "NSCameraUsageDescription": "QR.", "UIBackgroundModes": ["fetch"],
+                                "LSSupportsOpeningDocumentsInPlace": False},
                {"LunaStore": b"ui", "Assets.car": b"ours", "licence.txt": b"text",
                 "fr.lproj/Localizable.strings": {"Home": "Accueil"}})
         host = self.folder / "LiveContainer.app"
         bundle(host, common | {"CFBundleExecutable": "LiveContainer", "CFBundleName": "LiveContainer",
                                "CFBundleDisplayName": "LiveContainer", "MinimumOSVersion": "15.0",
-                               "NSCameraUsageDescription": "Guest.", "UIBackgroundModes": ["audio"]},
+                               "NSCameraUsageDescription": "Guest.", "UIBackgroundModes": ["audio"],
+                               "LSSupportsOpeningDocumentsInPlace": True},
                {"LiveContainer": b"host", "Assets.car": b"theirs",
                 "fr.lproj/Localizable.strings": {"lc.apps": "Apps"}})
         bundle(host / "PlugIns" / "LiveProcess.appex", common | {
@@ -61,6 +63,7 @@ class LiveContainerTests(unittest.TestCase):
         self.assertEqual([info["CFBundleExecutable"], info["CFBundleDisplayName"], info["MinimumOSVersion"]],
                          ["LiveContainer", "LunaStore", "26.0"])
         self.assertEqual(info["UIBackgroundModes"], ["audio", "fetch"])
+        self.assertTrue(info["LSSupportsOpeningDocumentsInPlace"])
         self.assertEqual(info["NSCameraUsageDescription"], "QR. Guest.")
         self.assertEqual((result / "Assets.car").read_bytes(), b"theirs")
         self.assertEqual((result / "Frameworks/LunaStoreUI.framework/LunaStoreUI").read_bytes(), b"ui")

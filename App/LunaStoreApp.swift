@@ -35,6 +35,10 @@ struct LunaStoreApp: App {
                         if value == .background { store.schedule() }
                     }
                     .onOpenURL { url in
+                        if url.scheme?.lowercased() == "livecontainer" && Container.included {
+                            Container.open(url)
+                            Task { await store.openContainer() }
+                        }
                         guard url.isFileURL, url.pathExtension.lowercased() == "ipa" else { return }
                         Task { await store.open(url) }
                     }
@@ -67,8 +71,7 @@ struct Home: View {
         // An app that failed to open left its reason for the container's screens to show.
         .task {
             if Container.included && UserDefaults.standard.string(forKey: "error") != nil {
-                store.selected = 1
-                store.showContainer = true
+                await store.openContainer()
             }
         }
         #if targetEnvironment(simulator)

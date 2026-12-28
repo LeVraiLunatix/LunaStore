@@ -59,8 +59,11 @@ struct MyAppsView: View {
     private static var type: NSObject.Type? { NSClassFromString("LunaContainer") as? NSObject.Type }
     static var included: Bool { type != nil }
     static func controller() -> UIViewController? {
-        (type as AnyObject as? NSObjectProtocol)?
-            .perform(NSSelectorFromString("viewController"))?.takeUnretainedValue() as? UIViewController
+        send("viewController")?.takeUnretainedValue() as? UIViewController
+    }
+    static func open(_ link: URL) { _ = send("open:", link as NSURL) }
+    private static func send(_ name: String, _ argument: Any? = nil) -> Unmanaged<AnyObject>? {
+        (type as AnyObject as? NSObjectProtocol)?.perform(NSSelectorFromString(name), with: argument)
     }
 }
 

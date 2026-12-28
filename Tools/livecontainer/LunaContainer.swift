@@ -6,6 +6,16 @@ import UIKit
 @objc(LunaContainer) public final class LunaContainer: NSObject {
     @MainActor private static var prepared = false
 
+    /// A livecontainer:// link sent to LunaStore: home screen shortcuts, the share sheet.
+    /// Kept in the model until the screens show and read it, as LCTabView.dispatchURL does.
+    @MainActor @objc public static func open(_ url: NSURL) {
+        let tabs: [String: LCTabIdentifier] = ["livecontainer-launch": .apps, "install": .apps,
+            "open-web-page": .apps, "open-url": .apps, "certificate": .settings, "source": .sources]
+        guard let tab = url.host.flatMap({ tabs[$0.lowercased()] }) else { return }
+        DataManager.shared.model.selectedTab = tab
+        DataManager.shared.model.deepLink = url as URL
+    }
+
     /// LiveContainer's own screens.
     @MainActor @objc public static func viewController() -> UIViewController {
         if !prepared {
