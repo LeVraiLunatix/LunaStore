@@ -187,6 +187,8 @@ final class DeviceSigner {
         case "lookup", "install": String(localized: "Installation unconfirmed") + detail
         case "apps", "uninstall": String(localized: "The connection to this iPhone was cut.") + detail
         case "revoke": String(localized: "Apple refused the request.") + detail
+        case "appgroup": String(localized: "Apple refused the shared group LiveContainer needs.") + detail
+        case "cert_export": String(localized: "The certificate could not be prepared.")
         case "protected": String(localized: "LunaStore cannot remove this app.")
         default: "LunaStore · \(code)"
         }
@@ -330,6 +332,22 @@ final class DeviceSigner {
         try check(prompt.isEmpty && teams.contains(where: { $0.team == team }), "Team")
         let _: Bool? = try await call(["op":"revoke", "team":team, "serial":serial])
         try await inspectCertificates()
+    }
+
+    /// Hands LiveContainer the certificate it signs the apps inside it with. It holds the private
+    /// key: the link goes to that app only, and is never logged.
+    func certificateLink(team: String) async throws -> URL {
+        struct Export: Decodable { let p12, password: String }
+        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }),
+                  String(localized: "Check your Apple Account and sign in again."))
+        let export: Export? = try await call(["op":"export", "team":team])
+        var link = URLComponents()
+        link.scheme = "livecontainer"
+        link.host = "certificate"
+        link.queryItems = [URLQueryItem(name: "cert", value: export?.p12),
+                           URLQueryItem(name: "password", value: export?.password)]
+        guard export != nil, let url = link.url else { throw StoreError.invalid("Engine") }
+        return url
     }
 
     func signOut() async throws {

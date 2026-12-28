@@ -131,6 +131,7 @@ fn message(code: &str, apple: Option<i64>) -> String {
         "cert_pending" => "Certificat demandé mais pas encore visible. Attends quelques minutes.",
         "appids" => "Apple refuse l’identifiant. Le quota d’App IDs est sans doute atteint.",
         "provision" => "Impossible d’obtenir le profil auprès d’Apple.",
+        "appgroup" => "Apple refuse le groupe partagé dont LiveContainer a besoin.",
         "profile" => "Profil invalide pour cet iPhone, cette app ou ce certificat.",
         "bundle" => "Structure de l’application incompatible.",
         "sign" => "La signature a échoué.",

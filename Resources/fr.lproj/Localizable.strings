@@ -461,3 +461,9 @@
 "Photo" = "Photo";
 "Productivity" = "Productivité";
 "Other" = "Autre";
+"Send my certificate" = "Envoyer mon certificat";
+"Send to LiveContainer" = "Envoyer à LiveContainer";
+"LiveContainer gets the key that signs apps in your name, so it can open apps inside it." = "LiveContainer reçoit la clé qui signe des apps à ton nom, pour pouvoir en ouvrir à l’intérieur.";
+"LiveContainer did not open." = "LiveContainer ne s’est pas ouverte.";
+"Apple refused the shared group LiveContainer needs." = "Apple a refusé le groupe partagé dont LiveContainer a besoin.";
+"The certificate could not be prepared." = "Le certificat n’a pas pu être préparé.";

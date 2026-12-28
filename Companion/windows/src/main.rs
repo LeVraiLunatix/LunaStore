@@ -20,6 +20,7 @@ use isideload::{
     dev::developer_session::{
         AppIdsApi, CertificatesApi, DeveloperSession, DeveloperTeam, DevicesApi, TeamsApi,
     },
+    dev::app_groups::AppGroupsApi,
     sideload::{
         application::Application, builder::ExtensionsBehavior, cert_identity::CertificateIdentity,
         install::install_app,
@@ -417,6 +418,62 @@ fn validate_profile(
     ))
 }
 
+/// LiveContainer runs apps inside itself. Without its shared group and keychain groups it opens
+/// but launches nothing.
+const LIVECONTAINER: &str = "com.kdt.livecontainer";
+
+/// The first name LiveContainer looks for.
+fn live_group(team: &str) -> String {
+    format!("group.com.SideStore.SideStore.{team}")
+}
+
+/// Adds what LiveContainer's own entitlement files ask for, within what the profile grants.
+fn live_entitlements(
+    ent: &mut Dictionary,
+    granted: &Dictionary,
+    team: &str,
+    shares_keychain: bool,
+) -> Result<()> {
+    const GROUPS: &str = "com.apple.security.application-groups";
+    let group = live_group(team);
+    if !granted
+        .get(GROUPS)
+        .and_then(P::as_array)
+        .is_some_and(|all| all.iter().any(|g| g.as_string() == Some(&group)))
+    {
+        return Err("appgroup");
+    }
+    ent.insert(GROUPS.into(), P::Array(vec![P::String(group)]));
+    if shares_keychain {
+        // One group per data container, 128 in all. The first is where the keychain writes.
+        let base = format!("{team}.{LIVECONTAINER}.shared");
+        let all = std::iter::once(base.clone()).chain((1..128).map(|n| format!("{base}.{n}")));
+        ent.insert(
+            "keychain-access-groups".into(),
+            P::Array(all.map(P::String).collect()),
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn livecontainer_entitlements() {
+    let mut granted = Dictionary::new();
+    let mut ent = Dictionary::new();
+    assert_eq!(live_entitlements(&mut ent, &granted, "T", true), Err("appgroup"));
+    granted.insert(
+        "com.apple.security.application-groups".into(),
+        P::Array(vec![P::String(live_group("T"))]),
+    );
+    live_entitlements(&mut ent, &granted, "T", false).unwrap();
+    assert!(!ent.contains_key("keychain-access-groups"));
+    live_entitlements(&mut ent, &granted, "T", true).unwrap();
+    let keys = ent["keychain-access-groups"].as_array().unwrap();
+    assert_eq!(keys.len(), 128);
+    assert_eq!(keys[0].as_string(), Some("T.com.kdt.livecontainer.shared"));
+    assert_eq!(keys[127].as_string(), Some("T.com.kdt.livecontainer.shared.127"));
+}
+
 /// On the phone, keeps Apple's own words: "install" alone does not say whether the app limit, the
 /// profile or the connection is at fault.
 fn detail(stage: &'static str, error: impl std::fmt::Display) -> &'static str {
@@ -498,6 +555,28 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         .register_app_ids(&ExtensionsBehavior::RegisterAll, session, team)
         .await
         .map_err(|_| "appids")?;
+    let live = primary == format!("{prefix}{LIVECONTAINER}");
+    if live {
+        let group = session
+            .ensure_app_group(team, "LiveContainer", &live_group(&team.team_id), None)
+            .await
+            .map_err(|e| detail("appgroup", e))?;
+        // Before the profiles are downloaded: they carry the groups.
+        for target in &targets {
+            let mut id = ids
+                .iter()
+                .find(|entry| &entry.identifier == target)
+                .ok_or("appids")?
+                .clone();
+            id.ensure_group_feature(session, team)
+                .await
+                .map_err(|e| detail("appgroup", e))?;
+            session
+                .assign_app_group(team, &group, &id, None)
+                .await
+                .map_err(|e| detail("appgroup", e))?;
+        }
+    }
     let mut profiles = Vec::new();
     let mut receipt = Vec::new();
     for target in &targets {
@@ -511,7 +590,16 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
             .map_err(|_| "provision")?;
         let profile =
             ProvisioningProfile::parse(data.encoded_profile.as_ref()).map_err(|_| "profile")?;
-        let (ent, record) = validate_profile(&profile, &team.team_id, target, device, &cert)?;
+        let (mut ent, record) =
+            validate_profile(&profile, &team.team_id, target, device, &cert)?;
+        if live {
+            live_entitlements(
+                &mut ent,
+                &profile.entitlements(),
+                &team.team_id,
+                target == &primary || target.ends_with(".LiveProcess"),
+            )?;
+        }
         profiles.push((target, ent, data, profile));
         receipt.push(record);
     }
@@ -797,7 +885,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
         }
         #[cfg(feature = "mobile")]
         "apps" | "uninstall" => manage(&req).await,
-        "status" | "install" | "certificates" | "revoke" => {
+        "status" | "install" | "certificates" | "revoke" | "export" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -817,6 +905,23 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
                     .await
                     .map_err(|e| detail("revoke", e))?;
                 return Ok(json!(true));
+            }
+            // For LiveContainer, which signs the apps inside it. Only on the phone: the key
+            // never leaves it through the PC window.
+            #[cfg(feature = "mobile")]
+            if req["op"] == "export" {
+                use base64::Engine;
+                use rand::RngCore;
+                let identity =
+                    identity::resolve(&mut login.session, &team, &login.email).await?;
+                let mut secret = [0u8; 16];
+                rand::rngs::OsRng.fill_bytes(&mut secret);
+                let password: String = secret.iter().map(|b| format!("{b:02x}")).collect();
+                let p12 = identity.as_p12(&password).await.map_err(|_| "cert_export")?;
+                return Ok(json!({
+                    "p12": base64::engine::general_purpose::STANDARD.encode(p12),
+                    "password": password,
+                }));
             }
             if req["op"] == "certificates" {
                 return identity::inspect(&mut login.session, &team, &login.email).await;

@@ -121,8 +121,35 @@ private struct AppCard: View {
                         InstallButton(item: listing)
                     }
                 }
+                if app.bundle == "com.kdt.livecontainer" && store.signer.enabled {
+                    Divider()
+                    CertificateButton(team: data.receipt.team)
+                }
             }.card()
         }
+    }
+}
+
+private struct CertificateButton: View {
+    @Environment(Store.self) var store
+    @Environment(\.openURL) private var openURL
+    let team: String
+    @State private var confirm = false
+    var body: some View {
+        Button("Send my certificate") { confirm = true }
+            .disabled(store.busy || store.signer.working)
+            .confirmationDialog("LiveContainer gets the key that signs apps in your name, so it can open apps inside it.",
+                                isPresented: $confirm, titleVisibility: .visible) {
+                Button("Send to LiveContainer") {
+                    Task {
+                        do {
+                            openURL(try await store.signer.certificateLink(team: team)) { opened in
+                                if !opened { store.error = String(localized: "LiveContainer did not open.") }
+                            }
+                        } catch { store.report(error) }
+                    }
+                }
+            }
     }
 }
 
