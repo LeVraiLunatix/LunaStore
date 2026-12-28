@@ -192,13 +192,13 @@ struct ListingRow: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.body).lineLimit(1)
                         Text(item.subtitle ?? (item.summary.isEmpty ? item.developer : item.summary))
-                            .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.85)
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                 }
                 .contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).navigationLinkIndicatorVisibility(.hidden)
             InstallButton(item: item)
         }
         .padding(.vertical, 8)

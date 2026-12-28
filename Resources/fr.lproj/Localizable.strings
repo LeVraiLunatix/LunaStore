@@ -453,3 +453,10 @@
 "Used by LunaStore" = "Utilisé par LunaStore";
 "Apple refused the request." = "Apple a refusé la demande.";
 "LunaStore cannot remove this app." = "LunaStore ne peut pas supprimer cette app.";
+"Music" = "Musique";
+"Games" = "Jeux";
+"Social" = "Réseaux sociaux";
+"Entertainment" = "Divertissement";
+"Photo" = "Photo";
+"Productivity" = "Productivité";
+"Other" = "Autre";

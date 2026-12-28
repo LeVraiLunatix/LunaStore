@@ -149,7 +149,7 @@ private struct StoryCard: View {
                 Icon(url: item.icon, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).font(.subheadline.bold()).lineLimit(1)
-                    Text(item.tagline).font(.caption).opacity(0.75).lineLimit(1)
+                    Text(item.tagline).font(.caption).opacity(0.75).lineLimit(2).minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 0)
                 InstallButton(item: item).tint(.white)
@@ -210,7 +210,7 @@ struct AppsView: View {
                                             items: recent.filter { $0.category == category })
                                 } label: {
                                     HStack {
-                                        Text(category.capitalized).font(.title3).foregroundStyle(Color.lunar)
+                                        Text(LocalizedStringKey(category.capitalized)).font(.title3).foregroundStyle(Color.lunar)
                                         Spacer()
                                         Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
                                     }.padding(.vertical, 10).contentShape(Rectangle())
@@ -334,9 +334,9 @@ struct ListingDetail: View {
                         }
                     }
                     rule
-                    fact("Developer", nil) { Text(item.developer) }
+                    fact("Developer", nil, symbol: "person.crop.square") { Text(item.developer) }
                     rule
-                    fact("Source", nil) { Text(item.source) }
+                    fact("Source", nil, symbol: "square.stack.3d.up") { Text(item.source) }
                     if let minimum = item.latest.minimum {
                         rule
                         fact("iOS", minimum) { Text("or later") }
@@ -379,7 +379,9 @@ struct ListingDetail: View {
             VStack(spacing: 0) {
                 information("Developer", item.developer)
                 information("Source", item.source)
-                if let category = item.category { information("Category", category.capitalized) }
+                if let category = item.category {
+                    information("Category", String(localized: String.LocalizationValue(category.capitalized)))
+                }
                 if let minimum = item.latest.minimum { information("Minimum iOS", minimum) }
                 information("Identifier", item.bundle)
             }
@@ -401,11 +403,12 @@ struct ListingDetail: View {
 
     private var rule: some View { Divider().frame(height: 44) }
 
-    private func fact(_ title: LocalizedStringKey, _ value: String?, @ViewBuilder below: () -> some View) -> some View {
+    private func fact(_ title: LocalizedStringKey, _ value: String?, symbol: String = "",
+                      @ViewBuilder below: () -> some View) -> some View {
         VStack(spacing: 5) {
             Text(title).font(.caption2.bold()).textCase(.uppercase)
             if let value { Text(value).font(.title3.bold()) }
-            else { Image(systemName: "person.crop.square").font(.title3) }
+            else { Image(systemName: symbol).font(.title3) }
             below().font(.caption)
         }
         .foregroundStyle(.secondary).lineLimit(1)
