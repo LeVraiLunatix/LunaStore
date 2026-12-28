@@ -75,20 +75,31 @@ async fn local_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
 async fn direct_link(hosts: &[std::net::Ipv4Addr], pairing: &[u8]) -> Option<(Link, IdeviceInfo)> {
     for &host in hosts {
         direct::note(&format!("lockdown to {host}"));
-        let provider = direct::Direct { host, pairing: pairing.to_vec() };
+        let mut provider = direct::Direct { host, pairing: pairing.to_vec(), beat: None };
         let opened = async {
             let info = IdeviceInfo::from_device(&provider)
                 .await
                 .map_err(|e| format!("{e:?}"))?;
-            // Answering is not enough: a service must open, or nothing can be listed or installed.
+            match direct::beat(&provider).await {
+                Ok(beat) => {
+                    provider.beat = Some(std::sync::Arc::new(beat));
+                    direct::note("heartbeat: ok");
+                }
+                Err(error) => direct::note(&format!("heartbeat: {error:?}")),
+            }
+            // Answering is not enough: a list must come back, or nothing can be done here.
             InstallationProxyClient::connect(&provider)
                 .await
-                .map_err(|e| format!("service: {e:?}"))?;
+                .map_err(|e| format!("service: {e:?}"))?
+                .get_apps(Some("User"), None)
+                .await
+                .map_err(|e| format!("listing: {e:?}"))?;
             Ok::<_, String>(info)
         };
-        match tokio::time::timeout(Duration::from_secs(8), opened).await {
+        let outcome = tokio::time::timeout(Duration::from_secs(20), opened).await;
+        match outcome {
             Ok(Ok(info)) => {
-                direct::note("lockdown: ok, a service opened");
+                direct::note("lockdown: ok, apps listed");
                 return Some((Link::Direct(provider), info));
             }
             Ok(Err(error)) => direct::note(&format!("lockdown: {error}")),
@@ -132,6 +143,7 @@ async fn manage(req: &Value) -> Result<Value> {
         Link::Tunnel(link, services) => InstallationProxyClient::connect_rsd(link, services).await,
     }
     .map_err(|e| detail("apps", format!("{e:?}")))?;
+    direct::note("apps: service open");
     let apps = sideloaded(
         &proxy
             .get_apps(Some("User"), None)

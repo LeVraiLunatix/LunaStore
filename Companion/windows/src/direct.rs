@@ -2,13 +2,17 @@
 //! destination on a dual-stack socket pinned to the loopback interface. Needs Wi-Fi or Personal
 //! Hotspot. Technique published at github.com/zhosix/ldprobe.
 
-use idevice::{Idevice, IdeviceError, pairing_file::PairingFile, provider::IdeviceProvider};
+use idevice::{
+    Idevice, IdeviceError, IdeviceService, heartbeat::HeartbeatClient, pairing_file::PairingFile,
+    provider::IdeviceProvider,
+};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
 use std::{
     future::Future,
     io,
     net::{Ipv4Addr, SocketAddrV6},
     pin::Pin,
+    sync::Arc,
     time::Duration,
 };
 
@@ -93,6 +97,34 @@ pub fn stream(host: Ipv4Addr, port: u16) -> io::Result<tokio::net::TcpStream> {
 pub struct Direct {
     pub host: Ipv4Addr,
     pub pairing: Vec<u8>,
+    pub beat: Option<Arc<Beat>>,
+}
+
+/// iOS closes the service connections of a network link unless its heartbeat is answered.
+#[derive(Debug)]
+pub struct Beat(tokio::task::JoinHandle<()>);
+
+impl Drop for Beat {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+pub async fn beat(provider: &Direct) -> Result<Beat, IdeviceError> {
+    let mut client = HeartbeatClient::connect(provider).await?;
+    let mut wait = client.get_marco(8).await?;
+    client.send_polo().await?;
+    Ok(Beat(tokio::spawn(async move {
+        loop {
+            match client.get_marco(wait + 5).await {
+                Ok(next) => wait = next,
+                Err(error) => return note(&format!("heartbeat: {error:?}")),
+            }
+            if let Err(error) = client.send_polo().await {
+                return note(&format!("heartbeat: {error:?}"));
+            }
+        }
+    })))
 }
 
 impl IdeviceProvider for Direct {

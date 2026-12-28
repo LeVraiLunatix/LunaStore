@@ -20,7 +20,7 @@ rfd = { version = "0.15", optional = true }
 zip = { version = "9.9", optional = true, default-features = false, features = ["deflate"] }
 base64 = { version = "0.22", optional = true }
 isideload = { version = "=1.0.2", default-features = false, features = ["install", "tokio-mt"] }
-idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp", "house_arrest"] }
+idevice = { version = "=0.1.68", default-features = false, features = ["ring", "usbmuxd", "installation_proxy", "tcp", "house_arrest", "heartbeat"] }
 apple-codesign-quick = "=0.2.0"
 tokio = { version = "1", features = ["macros","rt-multi-thread","time","net"] }
 socket2 = { version = "0.6", features = ["all"] }
