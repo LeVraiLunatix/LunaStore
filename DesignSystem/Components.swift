@@ -5,7 +5,7 @@ extension Color {
     static var lunar: Color {
         Color(uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark
-              ? UIColor(red: 0.76, green: 0.68, blue: 1, alpha: 1)
+              ? UIColor(red: 0.56, green: 0.44, blue: 0.93, alpha: 1)  // white button text stays readable
               : UIColor(red: 0.38, green: 0.21, blue: 0.78, alpha: 1)
         })
     }
