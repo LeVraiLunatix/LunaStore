@@ -25,8 +25,9 @@ enum Link {
     Tunnel(AdapterHandle, RsdHandshake),
 }
 
-/// Without a VPN when possible, through LocalDevVPN when the direct way does not answer.
+/// Without a VPN when possible, through LocalDevVPN when nothing else opens.
 async fn local_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
+    direct::new_trace();
     let classic = match req["classic"].as_str() {
         Some(text) => Some(Zeroizing::new(
             base64::engine::general_purpose::STANDARD
@@ -35,36 +36,65 @@ async fn local_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
         )),
         None => None,
     };
+    let hosts: Vec<_> = req["hosts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .filter_map(direct::usable)
+        .take(3)
+        .collect();
+    if hosts.is_empty() {
+        direct::note("no Wi-Fi or hotspot address");
+    }
     if let Some(pairing) = &classic {
-        if let Some(found) = direct_link(req, pairing).await {
+        if let Some(found) = direct_link(&hosts, pairing).await {
             return Ok(found);
         }
     }
-    tunnel_link(req)
+    // The same trick for remote pairing: everything then travels inside one tunnel, so it does
+    // not matter which ports iOS opens for its services.
+    for host in hosts {
+        direct::note(&format!("tunnel to {host}"));
+        match tokio::time::timeout(Duration::from_secs(8), tunnel_link(req, Some(host))).await {
+            Ok(Ok(found)) => {
+                direct::note("tunnel: ok");
+                return Ok(found);
+            }
+            Ok(Err(stage)) => direct::note(&format!("tunnel: stopped at {stage}")),
+            Err(_) => direct::note("tunnel: no answer"),
+        }
+    }
+    direct::note("LocalDevVPN");
+    tokio::time::timeout(Duration::from_secs(10), tunnel_link(req, None))
         .await
+        .unwrap_or(Err("vpn"))
         .map_err(|e| if classic.is_some() && e == "vpn" { "direct" } else { e })
 }
 
-async fn direct_link(req: &Value, pairing: &[u8]) -> Option<(Link, IdeviceInfo)> {
-    let hosts = req["hosts"].as_array()?;
-    // Kept in the app's container so a failure can be read over USB. No keys in it.
-    let mut trace = String::new();
-    for host in hosts.iter().filter_map(Value::as_str).filter_map(direct::usable).take(4) {
+async fn direct_link(hosts: &[std::net::Ipv4Addr], pairing: &[u8]) -> Option<(Link, IdeviceInfo)> {
+    for &host in hosts {
+        direct::note(&format!("lockdown to {host}"));
         let provider = direct::Direct { host, pairing: pairing.to_vec() };
-        match tokio::time::timeout(Duration::from_secs(12), IdeviceInfo::from_device(&provider)).await {
+        let opened = async {
+            let info = IdeviceInfo::from_device(&provider)
+                .await
+                .map_err(|e| format!("{e:?}"))?;
+            // Answering is not enough: a service must open, or nothing can be listed or installed.
+            InstallationProxyClient::connect(&provider)
+                .await
+                .map_err(|e| format!("service: {e:?}"))?;
+            Ok::<_, String>(info)
+        };
+        match tokio::time::timeout(Duration::from_secs(8), opened).await {
             Ok(Ok(info)) => {
-                trace.push_str(&format!("{host}: ok, iOS answered\n"));
-                let _ = std::fs::write(std::env::temp_dir().join("LunaDirect.txt"), &trace);
+                direct::note("lockdown: ok, a service opened");
                 return Some((Link::Direct(provider), info));
             }
-            Ok(Err(error)) => trace.push_str(&format!("{host}: {error:?}\n")),
-            Err(_) => trace.push_str(&format!("{host}: no answer\n")),
+            Ok(Err(error)) => direct::note(&format!("lockdown: {error}")),
+            Err(_) => direct::note("lockdown: no answer"),
         }
     }
-    if trace.is_empty() {
-        trace.push_str("no Wi-Fi or hotspot address\n");
-    }
-    let _ = std::fs::write(std::env::temp_dir().join("LunaDirect.txt"), &trace);
     None
 }
 
@@ -101,12 +131,12 @@ async fn manage(req: &Value) -> Result<Value> {
         Link::Direct(provider) => InstallationProxyClient::connect(provider).await,
         Link::Tunnel(link, services) => InstallationProxyClient::connect_rsd(link, services).await,
     }
-    .map_err(|e| detail("apps", e))?;
+    .map_err(|e| detail("apps", format!("{e:?}")))?;
     let apps = sideloaded(
         &proxy
             .get_apps(Some("User"), None)
             .await
-            .map_err(|e| detail("apps", e))?,
+            .map_err(|e| detail("apps", format!("{e:?}")))?,
     );
     if req["op"] == "apps" {
         return Ok(json!(apps));
@@ -118,7 +148,7 @@ async fn manage(req: &Value) -> Result<Value> {
     proxy
         .uninstall(bundle, None)
         .await
-        .map_err(|e| detail("uninstall", e))?;
+        .map_err(|e| detail("uninstall", format!("{e:?}")))?;
     Ok(json!(true))
 }
 
@@ -145,7 +175,8 @@ fn only_development_signed_apps_can_be_listed_or_removed() {
     assert_eq!(listed, ["com.other.app", "ls.team.app"]);
 }
 
-async fn tunnel_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
+/// Remote pairing tunnel, to our own address (`Some`) or to the address LocalDevVPN gives (`None`).
+async fn tunnel_link(req: &Value, own: Option<std::net::Ipv4Addr>) -> Result<(Link, IdeviceInfo)> {
     let raw = Zeroizing::new(
         base64::engine::general_purpose::STANDARD
             .decode(field(req, "pair")?)
@@ -159,15 +190,18 @@ async fn tunnel_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
     if port < 1024 {
         return Err("port");
     }
-    let host = "10.7.0.1";
-    let socket = TcpStream::connect((host, port)).await.map_err(|_| "vpn")?;
+    let open = |port: u16| async move {
+        match own {
+            Some(host) => direct::stream(host, port),
+            None => TcpStream::connect(("10.7.0.1", port)).await,
+        }
+    };
+    let socket = open(port).await.map_err(|_| "vpn")?;
     let mut peer = RemotePairingClient::new(RpPairingSocket::new(socket), "LunaStore");
     peer.attempt_pair_verify().await.map_err(|_| "vpn")?;
     peer.validate_pairing(&mut keys).await.map_err(|_| "pair")?;
     let tunnel_port = peer.create_tcp_listener().await.map_err(|_| "tunnel")?;
-    let stream = TcpStream::connect((host, tunnel_port))
-        .await
-        .map_err(|_| "tunnel")?;
+    let stream = open(tunnel_port).await.map_err(|_| "tunnel")?;
     let tunnel = connect_tls_psk_tunnel_native(stream, peer.encryption_key())
         .await
         .map_err(|_| "tunnel")?;
@@ -246,7 +280,7 @@ fn start() -> Mutex<Ports> {
             let limit = match request["op"].as_str() {
                 Some("install") => 820,
                 Some("login") => 300,
-                _ => 40,
+                _ => 90,
             };
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 runtime.block_on(async {

@@ -428,6 +428,7 @@ fn detail(stage: &'static str, error: impl std::fmt::Display) -> &'static str {
             .map(|l| l.trim_start_matches(['\u{25cf}', ' ']))
             .find(|l| !l.is_empty())
             .unwrap_or("");
+        direct::note(&format!("{stage}: {line}"));
         let short: String = line.chars().take(300).collect();
         // shortcut: leaks a few hundred bytes per failure so the engine's error stays &'static str.
         Box::leak(format!("{stage}:{short}").into_boxed_str())

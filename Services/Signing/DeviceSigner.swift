@@ -185,7 +185,8 @@ final class DeviceSigner {
         case "cert_chain", "cert_format": String(localized: "The development certificate or its chain could not be verified.") + " · \(code)"
         case "cert_request", "cert_generate", "cert_csr": String(localized: "Development certificate unavailable. No certificates were revoked.") + " · \(code)"
         case "lookup", "install": String(localized: "Installation unconfirmed") + detail
-        case "apps", "uninstall", "revoke": String(localized: "Apple refused the request.") + detail
+        case "apps", "uninstall": String(localized: "The connection to this iPhone was cut.") + detail
+        case "revoke": String(localized: "Apple refused the request.") + detail
         case "protected": String(localized: "LunaStore cannot remove this app.")
         default: "LunaStore · \(code)"
         }
