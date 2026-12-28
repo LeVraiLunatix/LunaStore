@@ -64,6 +64,13 @@ struct Home: View {
             Tab(value: 5, role: .search) { SearchView() }
         }
         .sensoryFeedback(.selection, trigger: store.selected)
+        // An app that failed to open left its reason for the container's screens to show.
+        .task {
+            if Container.included && UserDefaults.standard.string(forKey: "error") != nil {
+                store.selected = 1
+                store.showContainer = true
+            }
+        }
         #if targetEnvironment(simulator)
         .sheet(isPresented: .constant(["help", "advanced", "history", "detail", "phone"].contains(Demo.screen))) {
             NavigationStack { Demo() }
@@ -89,7 +96,7 @@ struct Home: View {
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
             OnboardingView().interactiveDismissDisabled().storeErrors()
         }
-        .storeErrors(enabled: onboarded && !model.showSettings)
+        .storeErrors(enabled: onboarded && !model.showSettings && !model.showContainer)
         .task(id: onboarded) {
             guard onboarded else { return }
             await store.signer.resume()

@@ -87,3 +87,7 @@ Les journaux exportés contiennent l’heure, l’action, les étapes et le rés
 ## 6. Développement
 
 Le projet Xcode et les schémas sont livrés. Les fichiers Swift du cœur sont partagés avec le paquet de tests. `python3 Tools/projects.py` régénère les projets et le plist après une modification de la liste des fichiers. Cette opération remplace les réglages Xcode locaux. Conservez votre équipe et vos identifiants à part. Le workflow [iOS](.github/workflows/ios.yml) compile sans signature et conserve l’IPA en artefact. Aucun secret Apple n’est requis pour cette compilation. Le guide de validation décrit les tests et les étapes manuelles restantes.
+
+## Licence
+
+LunaStore est publié sous licence [AGPL-3.0](LICENSE). Il intègre [LiveContainer](https://github.com/LiveContainer/LiveContainer) 3.8.0 (AGPL-3.0), en sous-module dans `ThirdParty/`. Les modifications apportées à LiveContainer sont appliquées à la compilation par `Tools/livecontainer.py`.

@@ -337,17 +337,42 @@ final class DeviceSigner {
     /// Hands LiveContainer the certificate it signs the apps inside it with. It holds the private
     /// key: the link goes to that app only, and is never logged.
     func certificateLink(team: String) async throws -> URL {
-        struct Export: Decodable { let p12, password: String }
-        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }),
-                  String(localized: "Check your Apple Account and sign in again."))
-        let export: Export? = try await call(["op":"export", "team":team])
+        let export = try await export(team: team)
         var link = URLComponents()
         link.scheme = "livecontainer"
         link.host = "certificate"
-        link.queryItems = [URLQueryItem(name: "cert", value: export?.p12),
-                           URLQueryItem(name: "password", value: export?.password)]
-        guard export != nil, let url = link.url else { throw StoreError.invalid("Engine") }
+        link.queryItems = [URLQueryItem(name: "cert", value: export.p12),
+                           URLQueryItem(name: "password", value: export.password)]
+        guard let url = link.url else { throw StoreError.invalid("Engine") }
         return url
+    }
+
+    /// Puts the certificate where the LiveContainer built into LunaStore reads it.
+    func shareWithContainer() async throws {
+        // The team that installed LunaStore: the shared group is its own.
+        let team = (LocalPlan.profile()?["TeamIdentifier"] as? [String])?.first ?? ""
+        let group = "group.com.SideStore.SideStore." + team
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
+              let shared = UserDefaults(suiteName: group) else {
+            throw StoreError.invalid(String(localized: "Renew LunaStore once to open apps without installing them."))
+        }
+        // Signed out, a certificate shared earlier still works.
+        if teams.isEmpty && shared.data(forKey: "LCCertificateData") != nil { return }
+        let export = try await export(team: team)
+        guard let p12 = Data(base64Encoded: export.p12) else { throw StoreError.invalid("Engine") }
+        shared.set(p12, forKey: "LCCertificateData")
+        shared.set(export.password, forKey: "LCCertificatePassword")
+        shared.set(Date.now, forKey: "LCCertificateUpdateDate")
+    }
+
+    private struct Export: Decodable { let p12, password: String }
+
+    private func export(team: String) async throws -> Export {
+        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }),
+                  String(localized: "Check your Apple Account and sign in again."))
+        let export: Export? = try await call(["op":"export", "team":team])
+        guard let export else { throw StoreError.invalid("Engine") }
+        return export
     }
 
     func signOut() async throws {

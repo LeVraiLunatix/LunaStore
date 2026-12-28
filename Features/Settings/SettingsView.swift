@@ -119,11 +119,18 @@ struct AdvancedView: View {
                 if let logs { ShareLink(item: logs) { Label("Export log", systemImage: "square.and.arrow.up") } }
                 NavigationLink("Licenses") {
                     ScrollView {
-                        if let url = Bundle.main.url(forResource: "ZIPFoundation", withExtension: "txt"),
-                           let text = try? String(contentsOf: url, encoding: .utf8) {
-                            Text(verbatim: text).font(.footnote).padding().textSelection(.enabled)
-                        }
-                    }.navigationTitle("ZIPFoundation")
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("LunaStore is free software under the AGPL 3.0 licence. It includes LiveContainer.")
+                            Link("Source code", destination: URL(string: "https://github.com/LeVraiLunatix/LunaStore")!)
+                            ForEach(["AGPL-3.0", "ZIPFoundation"], id: \.self) { name in
+                                if let url = Bundle.main.url(forResource: name, withExtension: "txt"),
+                                   let text = try? String(contentsOf: url, encoding: .utf8) {
+                                    Text(verbatim: name).font(.headline)
+                                    Text(verbatim: text).font(.footnote).textSelection(.enabled)
+                                }
+                            }
+                        }.padding()
+                    }.navigationTitle("Licenses")
                 }
             }
         }.navigationTitle("Advanced").navigationBarTitleDisplayMode(.inline)

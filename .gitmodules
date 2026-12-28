@@ -1,0 +1,3 @@
+[submodule "ThirdParty/LiveContainer"]
+	path = ThirdParty/LiveContainer
+	url = https://github.com/LiveContainer/LiveContainer

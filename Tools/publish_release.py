@@ -46,7 +46,9 @@ def notices() -> str:
          "--filter-platform", "x86_64-pc-windows-msvc"],
         cwd=COMPANION, check=True, capture_output=True).stdout)
     used = {node["id"] for node in meta["resolve"]["nodes"]}
-    parts = ["LunaStore for Windows includes these libraries, unmodified. "
+    parts = ["LunaStore is free software under the AGPL 3.0 licence, and LunaStore.ipa includes "
+             "LiveContainer under the same licence. Source code: https://github.com/LeVraiLunatix/LunaStore\n",
+             "LunaStore for Windows includes these libraries, unmodified. "
              "Source code: https://crates.io/crates/NAME/VERSION\n"]
     for package in sorted(meta["packages"], key=lambda p: (p["name"], p["version"])):
         if package["id"] not in used or package["name"] == "luna-worker":

@@ -439,6 +439,8 @@
 			buildSettings = {
 				SDKROOT = iphoneos;
 				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				LD_DYLIB_INSTALL_NAME = "@rpath/LunaStoreUI.framework/LunaStoreUI";
+				MACH_O_TYPE = "$(LUNA_MACH_O_TYPE:default=mh_execute)";
 				CLANG_ENABLE_MODULES = YES;
 				SWIFT_VERSION = "6.0";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -452,6 +454,8 @@
 			buildSettings = {
 				SDKROOT = iphoneos;
 				IPHONEOS_DEPLOYMENT_TARGET = "26.0";
+				LD_DYLIB_INSTALL_NAME = "@rpath/LunaStoreUI.framework/LunaStoreUI";
+				MACH_O_TYPE = "$(LUNA_MACH_O_TYPE:default=mh_execute)";
 				CLANG_ENABLE_MODULES = YES;
 				SWIFT_VERSION = "6.0";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";

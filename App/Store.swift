@@ -16,6 +16,7 @@ final class Store {
     var error: String?
     var selected = 0
     var showSettings = false
+    var showContainer = false
     var syncing = Set<String>()
     var paired: Status?
     var checking = false
@@ -62,6 +63,12 @@ final class Store {
         }
         try context.save()
         UserDefaults.standard.set(Catalog.defaults, forKey: "seededSources")
+    }
+
+    /// Shown even without a certificate: the screens say so themselves, and hold the user's apps.
+    func openContainer() async {
+        do { try await signer.shareWithContainer() } catch { report(error) }
+        showContainer = true
     }
 
     func report(_ failure: Error) {

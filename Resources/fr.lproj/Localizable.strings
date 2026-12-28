@@ -467,3 +467,7 @@
 "LiveContainer did not open." = "LiveContainer ne s’est pas ouverte.";
 "Apple refused the shared group LiveContainer needs." = "Apple a refusé le groupe partagé dont LiveContainer a besoin.";
 "The certificate could not be prepared." = "Le certificat n’a pas pu être préparé.";
+"Open without installing" = "Ouvrir sans installer";
+"Renew LunaStore once to open apps without installing them." = "Renouvelle LunaStore une fois pour ouvrir des apps sans les installer.";
+"LunaStore is free software under the AGPL 3.0 licence. It includes LiveContainer." = "LunaStore est un logiciel libre sous licence AGPL 3.0. Elle intègre LiveContainer.";
+"Source code" = "Code source";

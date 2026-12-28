@@ -4,6 +4,7 @@ struct MyAppsView: View {
     @Environment(Store.self) var store
     @State private var importing = false
     var body: some View {
+        @Bindable var model = store
         NavigationStack {
             VStack(spacing: 16) {
                 if let item = store.ownUpdate { SelfUpdateCard(item: item) }
@@ -25,6 +26,7 @@ struct MyAppsView: View {
                     }.buttonStyle(.glass).disabled(store.busy)
                 }
                 ImportCard { importing = true }
+                if Container.included { ContainerCard() }
                 NavigationLink { PhoneAppsView() } label: {
                     HStack {
                         Label("Apps and certificates", systemImage: "trash")
@@ -48,7 +50,49 @@ struct MyAppsView: View {
             .ipaImporter($importing)
             .operationBanner()
         }
+        .fullScreenCover(isPresented: $model.showContainer) { ContainerScreen().storeErrors() }
     }
+}
+
+/// LiveContainer, built into LunaStore: apps open inside it without being installed.
+@MainActor enum Container {
+    private static var type: NSObject.Type? { NSClassFromString("LunaContainer") as? NSObject.Type }
+    static var included: Bool { type != nil }
+    static func controller() -> UIViewController? {
+        (type as AnyObject as? NSObjectProtocol)?
+            .perform(NSSelectorFromString("viewController"))?.takeUnretainedValue() as? UIViewController
+    }
+}
+
+private struct ContainerCard: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        Button { Task { await store.openContainer() } } label: {
+            HStack {
+                Label("Open without installing", systemImage: "shippingbox")
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+            }.card()
+        }.buttonStyle(.plain).disabled(store.busy || store.signer.working)
+    }
+}
+
+private struct ContainerScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button("LunaStore", systemImage: "chevron.backward") { dismiss() }.buttonStyle(.glass)
+                Spacer()
+            }.padding(.horizontal)
+            ContainerHost().ignoresSafeArea(edges: .bottom)
+        }
+    }
+}
+
+private struct ContainerHost: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController { Container.controller() ?? UIViewController() }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
 private struct ExpiryLabel: View {
