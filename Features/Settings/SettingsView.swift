@@ -52,7 +52,7 @@ struct SettingsView: View {
                 }
                 Section("Help") {
                     NavigationLink { HelpView() } label: { Label("How it works", systemImage: "questionmark.circle") }
-                    Button("Welcome guide", systemImage: "sparkles") { onboarded = false }.disabled(store.busy)
+                    Button("Welcome guide", systemImage: "sparkles") { store.showSettings = false; onboarded = false }.disabled(store.busy)
                     NavigationLink { AdvancedView() } label: { Label("Advanced", systemImage: "wrench.and.screwdriver") }
                 }
                 Section {
@@ -75,6 +75,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar { Button("Done") { store.showSettings = false } }
             .contentMargins(.top, 8, for: .scrollContent)
             .operationBanner()
         }

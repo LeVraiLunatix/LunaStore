@@ -25,6 +25,13 @@ struct MyAppsView: View {
                     }.buttonStyle(.glass).disabled(store.busy)
                 }
                 ImportCard { importing = true }
+                NavigationLink { PhoneAppsView() } label: {
+                    HStack {
+                        Label("Apps and certificates", systemImage: "trash")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+                    }.card()
+                }.buttonStyle(.plain)
                 NavigationLink { ActivityView() } label: {
                     HStack {
                         Label("History", systemImage: "clock.arrow.circlepath")
@@ -124,6 +131,7 @@ struct TechnicalView: View {
     @Environment(\.dismiss) var dismiss
     let app: Tracked
     @State private var confirm = false
+    @State private var deleting = false
     var body: some View {
         List {
             if let data = app.record {
@@ -139,8 +147,10 @@ struct TechnicalView: View {
                 Section {
                     Button("Reinstall") { Task { await store.refresh([app], reinstall: true) } }.disabled(store.busy)
                     Button("Stop tracking", role: .destructive) { confirm = true }.disabled(store.busy)
-                } footer: {
-                    Text("To remove the app itself, delete it from your Home Screen.")
+                    if store.signer.enabled && store.signer.paired {
+                        Button("Delete from iPhone", role: .destructive) { deleting = true }
+                            .disabled(store.busy || store.signer.working)
+                    }
                 }
                 Section {
                     DisclosureGroup("Technical details") {
@@ -153,6 +163,9 @@ struct TechnicalView: View {
             }
         }
         .navigationTitle("Details")
+        .confirmationDialog("The app and its data are erased from this iPhone.", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete app", role: .destructive) { Task { await store.delete(app); dismiss() } }
+        }
         .confirmationDialog("The app stays on your iPhone. Delete it from the Home Screen if needed.", isPresented: $confirm, titleVisibility: .visible) {
             Button("Stop tracking", role: .destructive) { dismiss(); store.forget(app) }
         }

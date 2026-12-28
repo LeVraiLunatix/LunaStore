@@ -77,7 +77,8 @@ enum Catalog {
                            summary: item["localizedDescription"] as? String ?? "",
                            icon: try (item["iconURL"] as? String).map(secure), screenshots: urls,
                            permissions: strings(permissions?["privacy"]) + strings(item["permissions"]),
-                           entitlements: strings(permissions?["entitlements"]), versions: versions)
+                           entitlements: strings(permissions?["entitlements"]), versions: versions,
+                           subtitle: item["subtitle"] as? String, tint: item["tintColor"] as? String)
         }
         return Feed(name: name, summary: (json["description"] ?? json["subtitle"]) as? String,
                     icon: try (json["iconURL"] as? String).map(secure), apps: apps,
@@ -102,6 +103,8 @@ struct Listing: Codable, Identifiable, Sendable {
     let screenshots: [URL]
     let permissions, entitlements: [String]
     let versions: [Release]
+    var subtitle: String?
+    var tint: String?
     var latest: Release { versions[0] }
 }
 

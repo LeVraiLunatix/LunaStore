@@ -39,7 +39,6 @@ struct PhoneSetup: View {
                 account
                 if signer.prompt.isEmpty {
                     pairing
-                    if !signer.teams.isEmpty { certificates }
                 }
             }
             if signer.prompt.isEmpty {
@@ -173,29 +172,6 @@ struct PhoneSetup: View {
             }
         } header: { step("2 · Pair this iPhone", done: !signer.device.isEmpty) }
           footer: { Text("Once, with the PC. Keep Wi-Fi on: no VPN is needed.") }
-    }
-
-    @ViewBuilder private var certificates: some View {
-        let signer = store.signer
-        Section {
-            Button("Show certificates", systemImage: "checkmark.seal") {
-                perform { try await signer.inspectCertificates() }
-            }
-            if let report = signer.certificates {
-                if report.entries.isEmpty { Text("No development certificates found.") }
-                ForEach(Array(report.entries.enumerated()), id: \.offset) { _, row in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(verbatim: row.machine?.isEmpty == false ? row.machine! : "Apple Development").bold()
-                        if row.active == nil { Text("Unavailable") }
-                        else if row.active != true { Text("Inactive") }
-                        else if row.matching == true { Text("Key available on this iPhone") }
-                        else { Text("Different signing key") }
-                        if let expiry = row.expiry { Text(Date(timeIntervalSince1970: expiry), style: .date) }
-                    }.font(.subheadline)
-                }
-            }
-        } header: { Text("Certificates") }
-          footer: { Text("Read only: nothing is changed.") }
     }
 
     private func detect() {

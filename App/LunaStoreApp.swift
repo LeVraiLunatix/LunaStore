@@ -56,18 +56,24 @@ struct Home: View {
     var body: some View {
         @Bindable var model = store
         TabView(selection: $model.selected) {
-            Tab("Home", systemImage: "moon.stars.fill", value: 0) { DiscoverView() }
+            Tab("Today", systemImage: "moon.stars.fill", value: 0) { DiscoverView() }
+            Tab("Apps", systemImage: "square.stack.fill", value: 4) { AppsView() }
+            Tab("Sources", systemImage: "square.stack.3d.up.fill", value: 2) { SourcesView() }
             Tab("My Apps", systemImage: "square.grid.2x2.fill", value: 1) { MyAppsView() }
                 .badge(store.updates.count)
-            Tab("Sources", systemImage: "square.stack.3d.up.fill", value: 2) { SourcesView() }
-            Tab("Settings", systemImage: "gearshape.fill", value: 3) { SettingsView() }
+            Tab(value: 5, role: .search) { SearchView() }
         }
         .sensoryFeedback(.selection, trigger: store.selected)
         #if targetEnvironment(simulator)
-        .sheet(isPresented: .constant(["help", "advanced", "history", "detail"].contains(Demo.screen))) {
+        .sheet(isPresented: .constant(["help", "advanced", "history", "detail", "phone"].contains(Demo.screen))) {
             NavigationStack { Demo() }
         }
         #endif
+        .sheet(isPresented: $model.showSettings) {
+            SettingsView().storeErrors()
+        }
+        // Only one sheet at a time: an approval takes the place of the settings.
+        .onChange(of: model.review != nil) { _, asking in if asking { model.showSettings = false } }
         .sheet(item: $model.review) { item in
             ReviewView(approval: item).interactiveDismissDisabled()
         }
@@ -83,7 +89,7 @@ struct Home: View {
         .fullScreenCover(isPresented: Binding(get: { !onboarded }, set: { onboarded = !$0 })) {
             OnboardingView().interactiveDismissDisabled().storeErrors()
         }
-        .storeErrors(enabled: onboarded)
+        .storeErrors(enabled: onboarded && !model.showSettings)
         .task(id: onboarded) {
             guard onboarded else { return }
             await store.signer.resume()
@@ -113,6 +119,7 @@ private struct Demo: View {
         case "help": HelpView()
         case "advanced": AdvancedView()
         case "history": ActivityView()
+        case "phone": PhoneAppsView()
         default: if let item = store.listings.first { ListingDetail(item: item) }
         }
     }

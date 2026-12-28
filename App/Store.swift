@@ -15,6 +15,7 @@ final class Store {
     var fraction: Double?
     var error: String?
     var selected = 0
+    var showSettings = false
     var syncing = Set<String>()
     var paired: Status?
     var checking = false
@@ -38,7 +39,8 @@ final class Store {
         #if targetEnvironment(simulator)
         if let screen = ProcessInfo.processInfo.environment["LUNA_TAB"] {
             UserDefaults.standard.set(screen != "welcome", forKey: "onboarded")
-            if let tab = Int(screen), (0...3).contains(tab) { selected = tab }
+            if let tab = Int(screen), (0...5).contains(tab) { selected = tab }
+            showSettings = screen == "settings"
             showPhoneSetup = screen == "setup"
             if screen == "add" { selected = 2 }
         }
@@ -140,6 +142,29 @@ final class Store {
             paired = nil
             report(error)
         }
+    }
+
+    /// Removes the app and its data from the iPhone, which frees its place at once.
+    func delete(_ app: Tracked) async {
+        guard !busy else { return }
+        do {
+            try await signer.loadApps()
+            for found in signer.phoneApps ?? [] where found.bundle == app.bundle || found.bundle.hasSuffix("." + app.bundle) {
+                try await signer.uninstall(found.bundle)
+            }
+            forget(app)
+        } catch { report(error) }
+    }
+
+    /// Same, from the list of what is on the iPhone.
+    func delete(_ app: PhoneApp) async {
+        guard !busy else { return }
+        do {
+            try await signer.uninstall(app.bundle)
+            for tracked in apps where app.bundle == tracked.bundle || app.bundle.hasSuffix("." + tracked.bundle) {
+                forget(tracked)
+            }
+        } catch { report(error) }
     }
 
     func forget(_ app: Tracked) {

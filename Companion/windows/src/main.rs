@@ -417,6 +417,28 @@ fn validate_profile(
     ))
 }
 
+/// On the phone, keeps Apple's own words: "install" alone does not say whether the app limit, the
+/// profile or the connection is at fault.
+fn detail(stage: &'static str, error: impl std::fmt::Display) -> &'static str {
+    #[cfg(feature = "mobile")]
+    {
+        let text = error.to_string();
+        let line = text
+            .lines()
+            .map(|l| l.trim_start_matches(['\u{25cf}', ' ']))
+            .find(|l| !l.is_empty())
+            .unwrap_or("");
+        let short: String = line.chars().take(300).collect();
+        // shortcut: leaks a few hundred bytes per failure so the engine's error stays &'static str.
+        Box::leak(format!("{stage}:{short}").into_boxed_str())
+    }
+    #[cfg(not(feature = "mobile"))]
+    {
+        let _ = error;
+        stage
+    }
+}
+
 async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> Result<Value> {
     let device = field(request, "device")?;
     #[cfg(not(feature = "mobile"))]
@@ -517,18 +539,18 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
         Link::Direct(provider) => {
             isideload::sideload::install::install_app(provider, &path, |_| {})
                 .await
-                .map_err(|_| "install")?;
+                .map_err(|e| detail("install", e))?;
             InstallationProxyClient::connect(provider)
                 .await
-                .map_err(|_| "lookup")?
+                .map_err(|e| detail("lookup", e))?
         }
         Link::Tunnel(link, services) => {
             isideload::sideload::install::install_app_rsd(link, services, &path, |_| {})
                 .await
-                .map_err(|_| "install")?;
+                .map_err(|e| detail("install", e))?;
             InstallationProxyClient::connect_rsd(link, services)
                 .await
-                .map_err(|_| "lookup")?
+                .map_err(|e| detail("lookup", e))?
         }
     };
     #[cfg(not(feature = "mobile"))]
@@ -549,15 +571,17 @@ async fn install(account: &mut Login, team: &DeveloperTeam, request: &Value) -> 
     let apps = proxy
         .get_apps(None, Some(vec![primary.clone()]))
         .await
-        .map_err(|_| "lookup")?;
-    if apps
+        .map_err(|e| detail("lookup", e))?;
+    let found = apps
         .get(&primary)
         .and_then(P::as_dictionary)
         .and_then(|p| p.get("CFBundleVersion"))
-        .and_then(P::as_string)
-        != Some(build.as_str())
-    {
-        return Err("lookup");
+        .and_then(P::as_string);
+    if found != Some(build.as_str()) {
+        let text = found.map_or("the app is not on the iPhone".into(), |v| {
+            format!("the iPhone has build {v}, expected {build}")
+        });
+        return Err(detail("lookup", text));
     }
     #[cfg(not(feature = "mobile"))]
     if primary == format!("{prefix}app.lunastore.lunastore") {
@@ -770,7 +794,9 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
             *state = Some(account);
             Ok(result)
         }
-        "status" | "install" | "certificates" => {
+        #[cfg(feature = "mobile")]
+        "apps" | "uninstall" => manage(&req).await,
+        "status" | "install" | "certificates" | "revoke" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -781,6 +807,15 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
                 .ok_or("teams")?;
             if req["op"] == "install" {
                 return install(login, &team, &req).await;
+            }
+            #[cfg(feature = "mobile")]
+            if req["op"] == "revoke" {
+                login
+                    .session
+                    .revoke_development_cert(&team, field(&req, "serial")?, None)
+                    .await
+                    .map_err(|e| detail("revoke", e))?;
+                return Ok(json!(true));
             }
             if req["op"] == "certificates" {
                 return identity::inspect(&mut login.session, &team, &login.email).await;

@@ -68,6 +68,83 @@ async fn direct_link(req: &Value, pairing: &[u8]) -> Option<(Link, IdeviceInfo)>
     None
 }
 
+/// Apps put on this iPhone with a development certificate, by any tool. App Store and TestFlight
+/// apps are signed by Apple and never appear: they are the only ones LunaStore may not remove.
+fn sideloaded<'a>(apps: impl IntoIterator<Item = (&'a String, &'a plist::Value)>) -> Vec<Value> {
+    let mut found: Vec<Value> = apps
+        .into_iter()
+        .filter_map(|(bundle, app)| {
+            let app = app.as_dictionary()?;
+            let text = |key: &str| app.get(key).and_then(plist::Value::as_string);
+            let signer = text("SignerIdentity")?;
+            if !signer.starts_with("Apple Development") && !signer.starts_with("iPhone Developer") {
+                return None;
+            }
+            Some(json!({
+                "bundle": bundle,
+                "name": text("CFBundleDisplayName").or(text("CFBundleName")).unwrap_or(bundle),
+                "version": text("CFBundleShortVersionString").unwrap_or(""),
+            }))
+        })
+        .collect();
+    found.sort_by_key(|a| a["name"].as_str().unwrap_or("").to_lowercase());
+    found
+}
+
+/// Lists or removes sideloaded apps: what frees one of the three places of a free account.
+async fn manage(req: &Value) -> Result<Value> {
+    let (mut link, info) = local_link(req).await?;
+    if !info.udid.eq_ignore_ascii_case(field(req, "device")?) {
+        return Err("device");
+    }
+    let mut proxy = match &mut link {
+        Link::Direct(provider) => InstallationProxyClient::connect(provider).await,
+        Link::Tunnel(link, services) => InstallationProxyClient::connect_rsd(link, services).await,
+    }
+    .map_err(|e| detail("apps", e))?;
+    let apps = sideloaded(
+        &proxy
+            .get_apps(Some("User"), None)
+            .await
+            .map_err(|e| detail("apps", e))?,
+    );
+    if req["op"] == "apps" {
+        return Ok(json!(apps));
+    }
+    let bundle = field(req, "bundle")?;
+    if bundle == field(req, "own")? || !apps.iter().any(|a| a["bundle"] == bundle) {
+        return Err("protected");
+    }
+    proxy
+        .uninstall(bundle, None)
+        .await
+        .map_err(|e| detail("uninstall", e))?;
+    Ok(json!(true))
+}
+
+#[test]
+fn only_development_signed_apps_can_be_listed_or_removed() {
+    let app = |signer: &str| {
+        let mut d = plist::Dictionary::new();
+        d.insert("SignerIdentity".into(), signer.into());
+        d.insert("CFBundleName".into(), "Name".into());
+        plist::Value::Dictionary(d)
+    };
+    let apps = std::collections::HashMap::from([
+        ("ls.team.app".to_string(), app("Apple Development: someone (ABC)")),
+        ("com.other.app".to_string(), app("iPhone Developer: someone (ABC)")),
+        ("com.store.app".to_string(), app("Apple iPhone OS Application Signing")),
+        ("com.beta.app".to_string(), app("TestFlight Beta Distribution")),
+        ("com.unsigned.app".to_string(), plist::Value::Dictionary(plist::Dictionary::new())),
+    ]);
+    let mut listed: Vec<String> = sideloaded(&apps)
+        .iter()
+        .map(|a| a["bundle"].as_str().unwrap().to_owned())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, ["com.other.app", "ls.team.app"]);
+}
+
 async fn tunnel_link(req: &Value) -> Result<(Link, IdeviceInfo)> {
     let raw = Zeroizing::new(
         base64::engine::general_purpose::STANDARD

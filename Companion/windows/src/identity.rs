@@ -211,7 +211,7 @@ pub(super) async fn inspect(
     let mut rows = Vec::new();
     for row in &certs {
         let Some(cert) = parse(row) else {
-            rows.push(json!({"unreadable":true}));
+            rows.push(json!({"unreadable":true,"serial":row.serial_number}));
             continue;
         };
         let until = cert
@@ -231,7 +231,7 @@ pub(super) async fn inspect(
             .take(48)
             .collect();
         rows.push(
-            json!({"machine":label,"expiry":until,"active":active(row,&cert,now),
+            json!({"machine":label,"serial":row.serial_number,"expiry":until,"active":active(row,&cert,now),
             "matching":keys.iter().any(|key|matches(&cert,key))}),
         );
     }

@@ -92,8 +92,15 @@ struct SigningTeam: Decodable, Identifiable {
     var id: String { team }
 }
 
+/// An app signed with a development certificate, as this iPhone lists it.
+struct PhoneApp: Decodable, Identifiable {
+    let bundle, name, version: String
+    var id: String { bundle }
+}
+
 struct PhoneCertificates: Decodable {
     struct Entry: Decodable {
+        let serial: String?
         let machine: String?
         let expiry: Double?
         let active, matching: Bool?
@@ -118,6 +125,8 @@ final class DeviceSigner {
         didSet { UserDefaults.standard.set(team, forKey: "phoneTeam"); certificates = nil }
     }
     var certificates: PhoneCertificates?
+    var phoneApps: [PhoneApp]?
+    var paired: Bool { hasKeys && !device.isEmpty }
     var remembered = UserDefaults.standard.bool(forKey: "rememberDeveloperSession")
     var resumeIssue: String?
     private var saveSession = false
@@ -156,8 +165,12 @@ final class DeviceSigner {
         let numbers: [NumberOption]?
     }
 
-    private func reason(_ code: String) -> String {
-        switch code {
+    private func reason(_ reply: String) -> String {
+        // Some failures carry what iOS or Apple answered, after a colon.
+        let parts = reply.split(separator: ":", maxSplits: 1).map(String.init)
+        let code = parts.first ?? reply
+        let detail = parts.count > 1 ? "\n" + parts[1] : ""
+        return switch code {
         case "pair": String(localized: "Invalid or expired RemotePairing file. Pair again over USB.")
         case "direct", "port", "vpn", "rsd", "tunnel", "timeout": String(localized: "This iPhone does not answer. Turn on Wi-Fi and try again, or pair it again.") + " · \(code)"
         case "locked": String(localized: "Apple locked this account. Stop retrying: each attempt extends the lock. Unlock it at iforgot.apple.com, wait a few minutes, then sign in once.")
@@ -171,7 +184,9 @@ final class DeviceSigner {
         case "cert_pending": String(localized: "Certificate requested. Wait a few minutes and check the same team again.")
         case "cert_chain", "cert_format": String(localized: "The development certificate or its chain could not be verified.") + " · \(code)"
         case "cert_request", "cert_generate", "cert_csr": String(localized: "Development certificate unavailable. No certificates were revoked.") + " · \(code)"
-        case "lookup", "install": String(localized: "Installation unconfirmed")
+        case "lookup", "install": String(localized: "Installation unconfirmed") + detail
+        case "apps", "uninstall", "revoke": String(localized: "Apple refused the request.") + detail
+        case "protected": String(localized: "LunaStore cannot remove this app.")
         default: "LunaStore · \(code)"
         }
     }
@@ -292,6 +307,28 @@ final class DeviceSigner {
         try check(prompt.isEmpty && teams.contains(where: { $0.team == team }), "Team")
         certificates = nil
         certificates = try await call(["op":"certificates","team":team])
+    }
+
+    func loadApps() async throws {
+        phoneApps = try await call(manage("apps"))
+    }
+
+    func uninstall(_ bundle: String) async throws {
+        let _: Bool? = try await call(manage("uninstall")
+            .merging(["bundle":bundle, "own":Bundle.main.bundleIdentifier ?? ""]) { $1 })
+        phoneApps?.removeAll { $0.bundle == bundle }
+    }
+
+    private func manage(_ op: String) throws -> [String: Any] {
+        try check(paired, String(localized: "Pair this iPhone first."))
+        return link(try DeviceKeys.load()).merging(["op":op, "device":device]) { $1 }
+    }
+
+    /// Cannot be undone: every app signed with this certificate stops opening.
+    func revoke(_ serial: String) async throws {
+        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }), "Team")
+        let _: Bool? = try await call(["op":"revoke", "team":team, "serial":serial])
+        try await inspectCertificates()
     }
 
     func signOut() async throws {

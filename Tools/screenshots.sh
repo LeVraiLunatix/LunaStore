@@ -62,12 +62,15 @@ if not all(-60 <= time.time() - stamp < 900 for stamp in second[1:]):
 print("Verified persisted source dates after relaunch")
 PY
 capture 04-mes-apps 1 light
-capture 05-reglages 3 light
+capture 05-reglages settings light
+capture 15-apps 4 light
+capture 16-recherche 5 light
 capture 06-configuration setup light
 capture 07-fiche detail light
 capture 08-ajouter-source add light
 capture 09-aide help light
 capture 10-avance advanced light
 capture 11-historique history light
+capture 14-apps-et-certificats phone light
 capture 12-accueil-sombre 0 dark
 capture 13-mes-apps-sombre 1 dark

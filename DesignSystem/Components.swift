@@ -53,6 +53,12 @@ extension View {
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
     }
 
+    /// The plain white page of the store's shelves and product sheets.
+    func shelfPage() -> some View {
+        ScrollView { self.padding(.horizontal, 20).padding(.vertical, 10) }
+            .background(Color(uiColor: .systemBackground))
+    }
+
     /// The scrolling page every main screen is built on.
     func page() -> some View {
         ScrollView { self.padding(.horizontal, 18).padding(.vertical, 10) }
@@ -153,13 +159,21 @@ struct InstallButton: View {
         let app = store.apps.first { $0.bundle == item.bundle }
         let newer = app.flatMap { store.update($0) }?.id == item.id
         if store.active?.label == item.name {
-            ProgressView().frame(minWidth: 84)
+            // A ring that fills while downloading, then spins while Apple and iOS work.
+            Group {
+                if let fraction = store.fraction, fraction < 1 {
+                    Circle().trim(from: 0, to: max(0.04, fraction))
+                        .stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90)).frame(width: 24, height: 24)
+                        .accessibilityValue(Text(fraction, format: .percent))
+                } else { ProgressView() }
+            }.frame(minWidth: 72, minHeight: 32)
         } else {
-            Button(app == nil ? "Get" : (newer ? "Update" : "Reinstall")) {
-                Task { await store.prepare(item, quiet: newer) }
+            Button { Task { await store.prepare(item, quiet: newer) } } label: {
+                Text(app == nil ? "Get" : (newer ? "Update" : "Reinstall"))
+                    .font(.subheadline.bold()).lineLimit(1).frame(minWidth: 52)
             }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-            .font(.subheadline.bold()).disabled(store.busy)
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).disabled(store.busy)
         }
     }
 }
@@ -174,10 +188,10 @@ struct ListingRow: View {
                 ListingDetail(item: item)
             } label: {
                 HStack(spacing: 14) {
-                    Icon(url: item.icon, size: 60)
+                    Icon(url: item.icon, size: 62)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(.headline)
-                        Text(item.summary.isEmpty ? item.developer : item.summary)
+                        Text(item.name).font(.body).lineLimit(1)
+                        Text(item.subtitle ?? (item.summary.isEmpty ? item.developer : item.summary))
                             .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
@@ -187,7 +201,7 @@ struct ListingRow: View {
             }.buttonStyle(.plain)
             InstallButton(item: item)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
     }
 }
 
