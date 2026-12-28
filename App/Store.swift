@@ -95,7 +95,8 @@ final class Store {
     func sync(_ one: Repository? = nil, staleOnly: Bool = false) async {
         for source in one.map({ [$0] }) ?? sources {
             let origin = source.origin
-            if staleOnly, let date = source.lastSync, (-21600.0...0.0).contains(date.timeIntervalSinceNow) { continue }
+            // 5 minutes, what GitHub caches: a release just published must show on the next opening.
+            if staleOnly, let date = source.lastSync, (-300.0...0.0).contains(date.timeIntervalSinceNow) { continue }
             guard syncing.insert(origin).inserted else { continue }
             defer { syncing.remove(origin) }
             do {
