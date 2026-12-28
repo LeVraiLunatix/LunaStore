@@ -329,7 +329,7 @@
 "3 sideloaded apps at once, LunaStore included. 10 new App IDs per week, and each widget counts as one. One signing certificate, shared with the Windows window." = "3 apps installées en même temps, LunaStore compris. 10 nouveaux App IDs par semaine, et chaque widget en compte un. Un seul certificat de signature, partagé avec la fenêtre Windows.";
 "Your own IPA files" = "Vos propres fichiers IPA";
 "Use Install an IPA file, or share a file from the Files app to LunaStore. Apps bought from the App Store are encrypted and cannot be installed." = "Touchez « Installer un fichier IPA », ou partagez un fichier depuis l’app Fichiers vers LunaStore. Les apps de l’App Store sont chiffrées et ne peuvent pas être installées.";
-"A source is a web address listing a developer’s apps. Add one in the Sources tab. Its apps appear on Home and get updates." = "Une source est une adresse web qui liste les apps d’un développeur. Ajoutez-la dans l’onglet Sources : ses apps apparaissent dans l’Accueil et reçoivent les mises à jour.";
+"A source is a web address listing a developer’s apps. Add one in the Sources tab. Its apps appear in the store and get updates." = "Une source est une adresse web qui liste les apps d’un développeur. Ajoutez-la dans l’onglet Sources : ses apps apparaissent dans la boutique et reçoivent les mises à jour.";
 "When something fails" = "Quand quelque chose échoue";
 "Check Wi-Fi and LocalDevVPN, then try once more. If Apple says the account is locked or limited, stop: every new attempt makes the wait longer. Settings, Advanced, lets you export a log." = "Vérifiez le Wi‑Fi et LocalDevVPN, puis réessayez une fois. Si Apple dit que le compte est verrouillé ou limité, arrêtez : chaque essai allonge l’attente. Réglages, Avancé, permet d’exporter un journal.";
 "LocalDevVPN is not installed on this iPhone." = "LocalDevVPN n’est pas installé sur cet iPhone.";
@@ -357,7 +357,7 @@
 "LunaStore closes: open it again." = "LunaStore se ferme : rouvrez-le.";
 "From Files or iCloud Drive" = "Depuis Fichiers ou iCloud Drive";
 "A free signature lasts 7 days." = "Une signature gratuite dure 7 jours.";
-"Pick one on the Home tab." = "Choisissez-en une dans l’Accueil.";
+"Pick one on the Apps tab." = "Choisissez-en une dans l’onglet Apps.";
 "Renew all" = "Tout renouveler";
 "To renew it here, install it from the PC." = "Pour le renouveler ici, passez par le PC.";
 "Source: %@" = "Source : %@";

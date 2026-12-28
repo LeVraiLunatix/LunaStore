@@ -14,9 +14,9 @@ struct MyAppsView: View {
                     ContentUnavailableView {
                         Label("No apps yet", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Pick one on the Home tab.")
+                        Text("Pick one on the Apps tab.")
                     } actions: {
-                        Button("Browse apps") { store.selected = 0 }.buttonStyle(.glassProminent)
+                        Button("Browse apps") { store.selected = 4 }.buttonStyle(.glassProminent)
                     }.card()
                 } else {
                     ForEach(store.managed) { app in AppCard(app: app) }

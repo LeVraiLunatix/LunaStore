@@ -146,7 +146,7 @@ struct HelpView: View {
             topic("Your IPA files", "doc.badge.plus",
                   "Use Install an IPA file, or share a file from the Files app to LunaStore. Apps bought from the App Store are encrypted and cannot be installed.")
             topic("Sources", "square.stack.3d.up",
-                  "A source is a web address listing a developer’s apps. Add one in the Sources tab. Its apps appear on Home and get updates.")
+                  "A source is a web address listing a developer’s apps. Add one in the Sources tab. Its apps appear in the store and get updates.")
             topic("When something fails", "lifepreserver",
                   "Turn Wi-Fi on and try once more. If it still fails, pair this iPhone again. If Apple says the account is locked or limited, stop: every new attempt makes the wait longer. Settings, Advanced, lets you export a log.")
         }
