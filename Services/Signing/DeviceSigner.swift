@@ -98,6 +98,16 @@ struct PhoneApp: Decodable, Identifiable {
     var id: String { bundle }
 }
 
+struct PhoneAppIds: Decodable {
+    struct Entry: Decodable, Identifiable {
+        let id, identifier, name: String
+        let expiry: Double?
+    }
+    let entries: [Entry]
+    /// New App IDs Apple still accepts this week.
+    let available: Int?
+}
+
 struct PhoneCertificates: Decodable {
     struct Entry: Decodable {
         let serial: String?
@@ -122,9 +132,10 @@ final class DeviceSigner {
         didSet { UserDefaults.standard.set(port, forKey: "rpPort") }
     }
     var team = UserDefaults.standard.string(forKey: "phoneTeam") ?? "" {
-        didSet { UserDefaults.standard.set(team, forKey: "phoneTeam"); certificates = nil }
+        didSet { UserDefaults.standard.set(team, forKey: "phoneTeam"); certificates = nil; appIds = nil }
     }
     var certificates: PhoneCertificates?
+    var appIds: PhoneAppIds?
     var phoneApps: [PhoneApp]?
     var paired: Bool { hasKeys && !device.isEmpty }
     var remembered = UserDefaults.standard.bool(forKey: "rememberDeveloperSession")
@@ -186,7 +197,8 @@ final class DeviceSigner {
         case "cert_request", "cert_generate", "cert_csr": String(localized: "Development certificate unavailable. No certificates were revoked.") + " · \(code)"
         case "lookup", "install": String(localized: "Installation unconfirmed") + detail
         case "apps", "uninstall": String(localized: "The connection to this iPhone was cut.") + detail
-        case "revoke": String(localized: "Apple refused the request.") + detail
+        case "revoke", "appid_delete": String(localized: "Apple refused the request.") + detail
+        case "appids": String(localized: "Apple refused the App ID. The weekly limit is probably reached.") + detail
         case "appgroup": String(localized: "Apple refused the shared group LiveContainer needs.") + detail
         case "cert_export": String(localized: "The certificate could not be prepared.")
         case "protected": String(localized: "LunaStore cannot remove this app.")
@@ -325,6 +337,18 @@ final class DeviceSigner {
     private func manage(_ op: String) throws -> [String: Any] {
         try check(paired, String(localized: "Pair this iPhone first."))
         return link(try DeviceKeys.load()).merging(["op":op, "device":device]) { $1 }
+    }
+
+    func loadAppIds() async throws {
+        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }), "Team")
+        appIds = nil
+        appIds = try await call(["op":"appids", "team":team])
+    }
+
+    func deleteAppId(_ id: String) async throws {
+        try check(prompt.isEmpty && teams.contains(where: { $0.team == team }), "Team")
+        let _: Bool? = try await call(["op":"delete_appid", "team":team, "id":id])
+        try await loadAppIds()
     }
 
     /// Cannot be undone: every app signed with this certificate stops opening.

@@ -5,6 +5,7 @@ struct PhoneAppsView: View {
     @Environment(Store.self) private var store
     @State private var removing: PhoneApp?
     @State private var revoking: PhoneCertificates.Entry?
+    @State private var deletingId: PhoneAppIds.Entry?
 
     var body: some View {
         let signer = store.signer
@@ -33,6 +34,17 @@ struct PhoneAppsView: View {
                 }
             } header: { Text("Certificates") }
               footer: { Text("Revoking frees no app place: delete an app for that.") }
+            Section {
+                if signer.teams.isEmpty {
+                    Button("Sign in to your Apple Account") { store.showPhoneSetup = true }
+                } else if let report = signer.appIds {
+                    if let available = report.available { Text("New App IDs left this week: \(available)") }
+                    ForEach(report.entries) { appId($0) }
+                } else {
+                    Button("Show App IDs") { run { try await signer.loadAppIds() } }
+                }
+            } header: { Text("App IDs") }
+              footer: { Text("A free account registers about 10 a week. Deleting one may not give the place back: each frees itself on its date.") }
         }
         .disabled(store.busy || signer.working)
         .overlay { if signer.working { ProgressView().controlSize(.large).padding(28).glassEffect() } }
@@ -43,6 +55,12 @@ struct PhoneAppsView: View {
             Button("Delete app", role: .destructive) { Task { await store.delete(app) } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("The app and its data are erased from this iPhone.") }
+        .alert("Delete this App ID?", isPresented: present($deletingId), presenting: deletingId) { entry in
+            Button("Delete", role: .destructive) { run { try await signer.deleteAppId(entry.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The app using it cannot be renewed without registering a new one, which counts against the weekly limit.")
+        }
         .alert("Revoke this certificate?", isPresented: present($revoking), presenting: revoking) { entry in
             Button("Revoke", role: .destructive) { run { try await signer.revoke(entry.serial ?? "") } }
             Button("Cancel", role: .cancel) {}
@@ -64,6 +82,29 @@ struct PhoneAppsView: View {
                 Text("This app").font(.footnote).foregroundStyle(.secondary)
             } else {
                 Button("Delete", role: .destructive) { removing = app }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            }
+        }
+    }
+
+    private func appId(_ entry: PhoneAppIds.Entry) -> some View {
+        let own = Bundle.main.bundleIdentifier ?? ""
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: entry.name).font(.headline).lineLimit(1)
+                Text(verbatim: entry.identifier).font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+                if let expiry = entry.expiry {
+                    Text("Frees itself on \(Date(timeIntervalSince1970: expiry).formatted(date: .abbreviated, time: .shortened))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            // LunaStore and its extensions: without them it could not renew itself.
+            if entry.identifier == own || entry.identifier.hasPrefix(own + ".") {
+                Text("This app").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Button("Delete", role: .destructive) { deletingId = entry }
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
             }
         }

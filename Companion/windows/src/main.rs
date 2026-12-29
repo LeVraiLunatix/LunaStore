@@ -921,7 +921,7 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
         }
         #[cfg(feature = "mobile")]
         "apps" | "uninstall" => manage(&req).await,
-        "status" | "install" | "certificates" | "revoke" | "export" => {
+        "status" | "install" | "certificates" | "revoke" | "export" | "appids" | "delete_appid" => {
             let login = state.as_mut().ok_or("session")?;
             let team_id = field(&req, "team")?;
             let team = login
@@ -940,6 +940,35 @@ async fn handle(mut req: Value, state: &mut Option<Login>) -> Result<Value> {
                     .revoke_development_cert(&team, field(&req, "serial")?, None)
                     .await
                     .map_err(|e| detail("revoke", e))?;
+                return Ok(json!(true));
+            }
+            #[cfg(feature = "mobile")]
+            if req["op"] == "appids" {
+                let list = login
+                    .session
+                    .list_app_ids(&team, None)
+                    .await
+                    .map_err(|e| detail("appids", e))?;
+                let entries: Vec<_> = list
+                    .app_ids
+                    .into_iter()
+                    .map(|a| {
+                        let expiry = a
+                            .expiration_date
+                            .and_then(|d| SystemTime::from(d).duration_since(UNIX_EPOCH).ok())
+                            .map(|d| d.as_secs());
+                        json!({"id":a.app_id_id,"identifier":a.identifier,"name":a.name,"expiry":expiry})
+                    })
+                    .collect();
+                return Ok(json!({"entries":entries,"available":list.available_quantity}));
+            }
+            #[cfg(feature = "mobile")]
+            if req["op"] == "delete_appid" {
+                login
+                    .session
+                    .delete_app_id(&team, field(&req, "id")?, None)
+                    .await
+                    .map_err(|e| detail("appid_delete", e))?;
                 return Ok(json!(true));
             }
             // For LiveContainer, which signs the apps inside it. Only on the phone: the key

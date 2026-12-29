@@ -471,3 +471,11 @@
 "Renew LunaStore once to open apps without installing them." = "Renouvelle LunaStore une fois pour ouvrir des apps sans les installer.";
 "LunaStore is free software under the AGPL 3.0 licence. It includes LiveContainer." = "LunaStore est un logiciel libre sous licence AGPL 3.0. Elle intègre LiveContainer.";
 "Source code" = "Code source";
+"App IDs" = "Identifiants d’app";
+"Show App IDs" = "Afficher les identifiants";
+"New App IDs left this week: %lld" = "Nouveaux identifiants possibles cette semaine : %lld";
+"A free account registers about 10 a week. Deleting one may not give the place back: each frees itself on its date." = "Un compte gratuit en enregistre environ 10 par semaine. En supprimer un ne rend pas forcément la place : chacun se libère à sa date.";
+"Delete this App ID?" = "Supprimer cet identifiant ?";
+"The app using it cannot be renewed without registering a new one, which counts against the weekly limit." = "L’app qui l’utilise ne pourra plus être renouvelée sans en enregistrer un nouveau, qui comptera dans la limite de la semaine.";
+"Frees itself on %@" = "Se libère le %@";
+"Apple refused the App ID. The weekly limit is probably reached." = "Apple refuse l’identifiant d’app. La limite de la semaine est sans doute atteinte.";
