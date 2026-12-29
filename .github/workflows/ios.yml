@@ -11,7 +11,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-26
+    # Intel: on 2026-12-28 GitHub assigned no free Apple silicon runner. The iPhone build is the same.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
