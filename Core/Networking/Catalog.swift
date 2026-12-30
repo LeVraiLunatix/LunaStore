@@ -26,6 +26,14 @@ enum Catalog {
         "https://raw.githubusercontent.com/Aidoku/Aidoku/altstore/apps.json"
     ]
 
+    /// Screenshots for a source that gives none, by source so that no other one can borrow them.
+    static let pictures: [String: [URL]] = {
+        let folder = "https://raw.githubusercontent.com/LeVraiLunatix/LunaStore/main/Docs/screenshots/"
+        func urls(_ names: [String]) -> [URL] { names.compactMap { URL(string: folder + $0) } }
+        return [own: urls(["accueil.png", "fiche.png", "sources.png", "reglages.png"]),
+                defaults[0]: urls(["accueil", "nouveautes", "mix", "selection", "annee"].map { "sona/" + $0 + ".jpg" })]
+    }()
+
     /// Built-in sources never added on this iPhone. Each is added once, so removing one is kept.
     static func unseeded(_ added: [String]?, seededBefore: Bool) -> [String] {
         // Installs made before this list existed got the first two, Sona and Drivecord.
@@ -89,7 +97,7 @@ enum Catalog {
             return Listing(origin: origin, source: name, bundle: bundle, name: try field(item, "name"),
                            developer: try field(item, "developerName"), category: item["category"] as? String,
                            summary: item["localizedDescription"] as? String ?? "",
-                           icon: try (item["iconURL"] as? String).map(secure), screenshots: urls,
+                           icon: try (item["iconURL"] as? String).map(secure), screenshots: urls.isEmpty ? pictures[origin] ?? [] : urls,
                            permissions: strings(permissions?["privacy"]) + strings(item["permissions"]),
                            entitlements: strings(permissions?["entitlements"]), versions: versions,
                            subtitle: item["subtitle"] as? String, tint: item["tintColor"] as? String)

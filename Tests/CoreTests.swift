@@ -71,6 +71,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(try job("done", "h").confirmed(for: review).profiles.first?.id, part.target)
     }
 
+    func testScreenshotsFillASourceThatHasNone() throws {
+        let bytes = Data(legacy.utf8)
+        XCTAssertEqual(try Catalog.parse(bytes, origin: Catalog.defaults[0]).apps.first?.screenshots.count, 5)
+        XCTAssertEqual(try Catalog.parse(bytes, origin: origin).apps.first?.screenshots, [])
+    }
+
     func testEachDefaultSourceIsSeededOnce() {
         XCTAssertEqual(Catalog.unseeded(nil, seededBefore: false), Catalog.defaults)
         XCTAssertEqual(Catalog.unseeded(nil, seededBefore: true), Array(Catalog.defaults.dropFirst(2)))
