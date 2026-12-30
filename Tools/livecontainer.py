@@ -114,12 +114,26 @@ def one_screen(views):
         swap(views / "Settings" / "LCSettingsView.swift", *cut)
 
 
+def present_from_top(ui):
+    """Every window LiveContainer opens through UIKit: file picker, text prompt, multitask."""
+    extensions = ui / "Utilities" / "ViewExtensions.swift"
+    for name in ["controller", "alertController"]:
+        replace(extensions, f"rootViewController?.present({name},", f"rootViewController?.lunaTop.present({name},")
+    replace(ui / "Views" / "AppList" / "AppSettings" / "LCAppSettingsView.swift",
+            "rootViewController.present(picker,", "rootViewController.lunaTop.present(picker,")
+    utils = ui / "Utilities" / "LCUtils.m"
+    line = "keyWindow.rootViewController;\n"
+    replace(utils, line, line + "        while (rootVC.presentedViewController && !rootVC.presentedViewController.isBeingDismissed)"
+                               " rootVC = rootVC.presentedViewController;\n")
+
+
 def prepare(source, icon):
     replace(source / "LiveContainer" / "LCBootstrap.m", UI, STORE)
     # Its App is only read for what it loads, LunaStore's is the one that runs.
     replace(source / "LiveContainerSwiftUI" / "App" / "LiveContainerSwiftUIApp.swift", ADAPTOR, "")
     shutil.copy(SWIFT, source / "LiveContainerSwiftUI" / SWIFT.name)
     one_screen(source / "LiveContainerSwiftUI" / "Views")
+    present_from_top(source / "LiveContainerSwiftUI")
     target = source / "Resources" / "Assets.xcassets" / "AppIcon.appiconset"
     shutil.rmtree(target)
     shutil.copytree(icon, target)

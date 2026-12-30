@@ -30,6 +30,15 @@ import UIKit
     }
 }
 
+extension UIViewController {
+    /// The screen on top. LiveContainer presents from the window's root, but here the root already
+    /// presents LiveContainer, and UIKit silently ignores a second presentation from it.
+    var lunaTop: UIViewController {
+        if let next = presentedViewController, !next.isBeingDismissed { return next.lunaTop }
+        return self
+    }
+}
+
 private struct LunaContainerRoot: View {
     @State var dataFolders: [String]
     @State var tweakFolders: [String]

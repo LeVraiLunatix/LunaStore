@@ -28,7 +28,9 @@ class LiveContainerTests(unittest.TestCase):
     def test_the_pinned_source_still_takes_the_changes(self):
         copy = self.folder / "lc"
         views = "LiveContainerSwiftUI/Views/"
-        for part in ["LiveContainer/LCBootstrap.m", "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift",
+        opens = ["Utilities/ViewExtensions.swift", "Utilities/LCUtils.m",
+                 "Views/AppList/AppSettings/LCAppSettingsView.swift"]
+        for part in [*("LiveContainerSwiftUI/" + name for name in opens), "LiveContainer/LCBootstrap.m", "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift",
                      views + "LCTabView.swift", views + "AppList/LCAppListView.swift",
                      views + "LCAltStoreSourcesView.swift", views + "Settings/LCSettingsView.swift",
                      "Resources/Assets.xcassets/AppIcon.appiconset/Contents.json"]:
@@ -38,6 +40,12 @@ class LiveContainerTests(unittest.TestCase):
         icon.mkdir()
         (icon / "Luna.png").write_bytes(b"icon")
         lc.prepare(copy, icon)
+        # Nothing may present from a root that already presents LiveContainer itself.
+        for name in opens:
+            text = (copy / "LiveContainerSwiftUI" / name).read_text(encoding="utf-8")
+            self.assertNotIn("rootViewController?.present(", text)
+            self.assertNotIn("rootViewController.present(", text)
+            self.assertIn("lunaTop" if name.endswith("swift") else "rootVC.presentedViewController", text)
         read = lambda name: (copy / views / name).read_text(encoding="utf-8")
         self.assertNotIn("LCTweaksView", read("LCTabView.swift"))
         self.assertIn("selectedTab = .sources", read("AppList/LCAppListView.swift"))
