@@ -31,11 +31,95 @@ def replace(path, old, new):
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
+# One screen, the apps: no tab bar, sources and settings open over it, and only the settings that
+# matter inside LunaStore. Each cut is (from, up to, put instead).
+SEARCH = """        .apply {
+            if #available(iOS 19.0, *), SharedModel.isLiquidGlassSearchEnabled {
+                $0
+            } else {
+                $0.searchable(text: $searchContext.query)
+            }
+        }
+"""
+SHEETS = """        appListView
+        .sheet(isPresented: covering(.sources)) { sourcesView }
+        .sheet(isPresented: covering(.settings)) { LCSettingsView(appDataFolderNames: $appDataFolderNames) }
+"""
+COVERING = """    private func covering(_ screen: LCTabIdentifier) -> Binding<Bool> {
+        Binding(get: { sharedModel.selectedTab == screen }, set: { if !$0 { sharedModel.selectedTab = .apps } })
+    }
+
+"""
+BUTTONS = """                    Button("lc.tabView.sources".loc, systemImage: "books.vertical") { sharedModel.selectedTab = .sources }
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("lc.tabView.settings".loc, systemImage: "gearshape") { sharedModel.selectedTab = .settings }
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    """
+DIAGNOSE = """                Section {
+                    NavigationLink {
+                        LCJITLessDiagnoseView()
+                    } label: {
+                        Text("lc.settings.jitlessDiagnose".loc)
+                    }
+                }
+
+"""
+SETTINGS = [
+    # Certificate import and second LiveContainer: LunaStore hands the certificate over itself.
+    ("""                if sharedModel.multiLCStatus != 2 {
+                    Section{
+                        if !certificateDataFound {""", """                if #available(iOS 16.1, *) {
+                    Section {""", DIAGNOSE),
+    ("""                Section{
+                    Toggle(isOn: $dynamicColors)""", """                Section {
+                    Toggle(isOn: $silentSwitchApp)""", ""),
+    ("""                Section {
+                    Toggle(isOn: $silentOpenWebPage)""", "                if sharedModel.isHiddenAppUnlocked {", ""),
+    ("""                Section {
+                    Button {
+                        clearNotifications()""", """                Section {
+                    if sharedModel.multiLCStatus != 2 {""", ""),
+    # LiveContainer's social links. LunaStore's licence screen credits it.
+    ("""                Section {
+                    HStack {
+                        Image("GitHub")
+                        Button("LiveContainer/LiveContainer")""", "                VStack{", ""),
+]
+
+
+def swap(path, start, end, new):
+    """Replaces what runs from `start` up to `end`, keeping `end`."""
+    text = path.read_text(encoding="utf-8")
+    assert text.count(start) == 1, f"{path.name}: expected one {start!r}, found {text.count(start)}"
+    first = text.index(start)
+    last = text.index(end, first + len(start))
+    path.write_text(text[:first] + new + text[last:], encoding="utf-8")
+
+
+def one_screen(views):
+    tabs = views / "LCTabView.swift"
+    swap(tabs, "        Group {\n            if #available(iOS 19.0, *)", "        .downloadAlert(", SHEETS)
+    replace(tabs, "    var body: some View {\n", COVERING + "    var body: some View {\n")
+    apps = views / "AppList" / "LCAppListView.swift"
+    swap(apps, "                    if(UserDefaults.sideStoreExist()) {", "Menu {\n                        Picker(\"Sort by\"", BUTTONS)
+    sources = views / "LCAltStoreSourcesView.swift"
+    for path in (apps, sources):
+        # The search tab is gone with the others.
+        replace(path, SEARCH, "        .searchable(text: $searchContext.query)\n")
+    for cut in SETTINGS:
+        swap(views / "Settings" / "LCSettingsView.swift", *cut)
+
+
 def prepare(source, icon):
     replace(source / "LiveContainer" / "LCBootstrap.m", UI, STORE)
     # Its App is only read for what it loads, LunaStore's is the one that runs.
     replace(source / "LiveContainerSwiftUI" / "App" / "LiveContainerSwiftUIApp.swift", ADAPTOR, "")
     shutil.copy(SWIFT, source / "LiveContainerSwiftUI" / SWIFT.name)
+    one_screen(source / "LiveContainerSwiftUI" / "Views")
     target = source / "Resources" / "Assets.xcassets" / "AppIcon.appiconset"
     shutil.rmtree(target)
     shutil.copytree(icon, target)

@@ -27,7 +27,10 @@ class LiveContainerTests(unittest.TestCase):
     @unittest.skipUnless((SOURCE / "LiveContainer").exists(), "submodule not checked out")
     def test_the_pinned_source_still_takes_the_changes(self):
         copy = self.folder / "lc"
+        views = "LiveContainerSwiftUI/Views/"
         for part in ["LiveContainer/LCBootstrap.m", "LiveContainerSwiftUI/App/LiveContainerSwiftUIApp.swift",
+                     views + "LCTabView.swift", views + "AppList/LCAppListView.swift",
+                     views + "LCAltStoreSourcesView.swift", views + "Settings/LCSettingsView.swift",
                      "Resources/Assets.xcassets/AppIcon.appiconset/Contents.json"]:
             (copy / part).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(SOURCE / part, copy / part)
@@ -35,6 +38,14 @@ class LiveContainerTests(unittest.TestCase):
         icon.mkdir()
         (icon / "Luna.png").write_bytes(b"icon")
         lc.prepare(copy, icon)
+        read = lambda name: (copy / views / name).read_text(encoding="utf-8")
+        self.assertNotIn("LCTweaksView", read("LCTabView.swift"))
+        self.assertIn("selectedTab = .sources", read("AppList/LCAppListView.swift"))
+        settings = read("Settings/LCSettingsView.swift")
+        for kept in ["LCJITLessDiagnoseView()", "$silentSwitchApp", "isHiddenAppUnlocked", "LCStorageManagementView()"]:
+            self.assertIn(kept, settings)
+        for gone in ["$dynamicColors", "openGitHub2()\n", "LCMultiLCManagementView"]:
+            self.assertNotIn(gone, settings.split("var body: some View")[1].split(".navigationBarTitle")[0])
         self.assertIn("LunaStoreUI", (copy / "LiveContainer/LCBootstrap.m").read_text(encoding="utf-8"))
         self.assertTrue((copy / "LiveContainerSwiftUI/LunaContainer.swift").exists())
         self.assertTrue((copy / "Resources/Assets.xcassets/AppIcon.appiconset/Luna.png").exists())
