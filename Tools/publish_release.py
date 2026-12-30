@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO = "LeVraiLunatix/lunastore-releases"
 ROOT = Path(__file__).resolve().parent.parent
+SCREENSHOTS = "https://raw.githubusercontent.com/LeVraiLunatix/LunaStore/main/docs/screenshots/"
 COMPANION = ROOT / "Companion" / "windows"
 README = """LunaStore pour Windows
 
@@ -78,6 +79,7 @@ def source(ipa: Path, notes: str) -> dict:
     return {"name": "LunaStore", "identifier": "app.lunastore.source", "apps": [{
         "name": "LunaStore", "bundleIdentifier": info["CFBundleIdentifier"], "developerName": "Lunatix",
         "localizedDescription": "LunaStore",
+        "screenshotURLs": [SCREENSHOTS + image.name for image in sorted((ROOT / "docs" / "screenshots").glob("*.png"))],
         "versions": [{
             "version": version, "buildVersion": build,
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

@@ -17,7 +17,13 @@ enum Catalog {
     static let defaults = [
         "https://github.com/trysona/sona/releases/latest/download/source.json",
         "https://raw.githubusercontent.com/LeVraiLunatix/drivecord-releases/main/source.json",
-        "https://raw.githubusercontent.com/LeVraiLunatix/somna/HEAD/altstore/apps.json"
+        "https://raw.githubusercontent.com/LeVraiLunatix/somna/HEAD/altstore/apps.json",
+        // A third party's build of Manic EMU: the project itself publishes no source.
+        "https://github.com/vancez/ManicEMU/releases/latest/download/altstore.json",
+        "https://apps.altstore.io/",
+        "https://alt.getutm.app",
+        "https://xitrix.github.io/iTorrent/AltStore.json",
+        "https://raw.githubusercontent.com/Aidoku/Aidoku/altstore/apps.json"
     ]
 
     /// Built-in sources never added on this iPhone. Each is added once, so removing one is kept.

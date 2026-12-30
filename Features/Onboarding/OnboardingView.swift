@@ -33,7 +33,7 @@ struct OnboardingView: View {
                             feature("arrow.triangle.2.circlepath", "Stay up to date", "New versions install by themselves.")
                             feature("iphone", "No computer", "The PC is only used once.")
                         }.card()
-                        Text("Included sources: Sona, Drivecord and Somna.")
+                        Text("Included: Sona, Drivecord, Delta, Manic EMU and more.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }.padding(20)
                 }
